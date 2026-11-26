@@ -1,0 +1,377 @@
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
+
+/* ---------- Données fixes ---------- */
+const PH = [
+  { n:1, t:"Formation tactique", h:"Évaluation pratique, décision du formateur", crit:[["tir","Stand de tir"],["cqb","CQB"],["faces","Faces et formations"],["secu","Sécurité des armes"]] },
+  { n:2, t:"Questionnaire", h:"15/20 minimum", note:true, min:15 },
+  { n:3, t:"Protection rapprochée", h:"La VIP doit arriver saine et sauve", crit:[["place","Placement autour de la VIP"],["esc","Escorte et déplacement"],["reac","Réaction à l'attaque"],["coord","Coordination d'équipe"]], chk:"VIP arrivée saine et sauve" },
+  { n:4, t:"Aptitude terrain", h:"Apte / non apte, décision du formateur", crit:[["stress","Gestion du stress"],["deci","Prise de décision"],["comm","Communication (SITREP)"],["disc","Discipline"]], yes:"Apte", no:"Non apte" },
+  { n:5, t:"Test final", h:"15/20 minimum et avis favorable du jury", crit:[["tac","Tactique"],["comm","Communication"],["ethi","Respect de l'éthique"],["comp","Comportement"]], min:15, chk:"Avis favorable du jury" }
+];
+const POSTES = [["gerant","Gérant","Gérant de l'académie"],["cogerant","Co-gérant","Co-gérants"],["formateur","Formateur","Formateurs"],["encadrant","Encadrant","Encadrants"]];
+const posteLabel = k => (POSTES.find(p => p[0] === k) || ["", k])[1];
+const FILTRES = [["tous","Tous"],["cours","En cours"],["ok","Titularisés"],["bad","Éliminés / exclus"]];
+const PRIV = ["candidats","historique"];
+const DEF_COND = ["Avoir un compte Roblox de plus de 100 jours", "Être sérieux, respectueux et disponible pour les sessions", "Connaître les bases du RP Fondation SCP", "Accepter le règlement de l'académie"];
+
+/* ---------- Outils ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const ts = t => t ? Date.parse(t) : 0;
+const fmt = t => t ? new Date(t).toLocaleString("fr-BE", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "";
+const fDate = s => s ? new Date(s).toLocaleString("fr-BE", { weekday:"long", day:"numeric", month:"long", hour:"2-digit", minute:"2-digit" }) : "";
+const banner = t => { $("banner").hidden = !t; $("bannerTxt").textContent = t || ""; };
+const initial = s => (String(s || "?").trim()[0] || "?").toUpperCase();
+
+/* ---------- Supabase ---------- */
+const configured = !String(SUPABASE_URL).includes("COLLE_ICI");
+const sb = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true } }) : null;
+if (!sb) banner("Le site n'est pas encore relié à Supabase : remplis le fichier supabase-config.js (voir GUIDE.md).");
+
+/* ---------- État ---------- */
+let me = null, myId = "", prof = null;           // prof = { nom, poste, admin }
+let C = [], N = {}, J = [], M = [], E = [], A = [], R = null;
+let sel = null, filt = "tous", drafts = {}, lastSig = "";
+const isF = () => !!prof;
+const isSA = () => !!prof?.admin;                                   // admin du site
+const isA = () => isSA() || (!!prof && (prof.poste === "gerant" || prof.poste === "cogerant"));
+const canTouch = m => isSA() || (isA() && !m.admin && (m.poste !== "gerant" || prof.poste === "gerant"));
+const canGiveGerant = () => isSA() || prof?.poste === "gerant";
+
+/* ---------- Navigation ---------- */
+function route() {
+  let r = location.hash.slice(1) || "accueil";
+  if (r === "programme") { show("accueil"); setTimeout(() => $("programme").scrollIntoView(), 0); return; }
+  if (!["accueil","recrutement","academie","connexion","attente",...PRIV].includes(r)) r = "accueil";
+  if (PRIV.includes(r) && !isF()) r = me ? "attente" : "connexion";
+  if (r === "connexion" && me) r = isF() ? "candidats" : "attente";
+  if (r === "attente" && !me) r = "connexion";
+  show(r);
+}
+function show(r) {
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + r));
+  document.querySelectorAll("nav a").forEach(a => { if (a.dataset.r === r) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  window.scrollTo(0, 0);
+}
+addEventListener("hashchange", route);
+
+/* ---------- Connexion Discord ---------- */
+$("okPriv").onchange = () => { $("discordBtn").disabled = !$("okPriv").checked; };
+$("discordBtn").onclick = async () => {
+  if (!sb) { $("authMsg").textContent = "Le site n'est pas encore configuré."; return; }
+  const { error } = await sb.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: location.origin + location.pathname } });
+  if (error) $("authMsg").textContent = "Connexion impossible : " + error.message;
+};
+const logout = async () => { await sb?.auth.signOut(); location.hash = "accueil"; };
+$("logout2").onclick = logout;
+$("copyId").onclick = async () => { try { await navigator.clipboard.writeText(myId); $("copyId").textContent = "Copié"; } catch { $("copyId").textContent = "Sélectionne-le"; } };
+
+function discordIdOf(u) {
+  const i = (u?.identities || []).find(x => x.provider === "discord");
+  return i?.identity_data?.provider_id || i?.id || u?.user_metadata?.provider_id || "";
+}
+async function setUser(u) {
+  me = u || null; myId = me ? discordIdOf(me) : ""; prof = null;
+  if (me) {
+    const { data: poste } = await sb.rpc("my_poste");
+    if (poste) {
+      const { data } = await sb.from("membres").select("nom,poste,admin").eq("discord_id", myId).maybeSingle();
+      prof = data || { nom: me.user_metadata?.full_name || "Membre", poste, admin: false };
+    }
+  }
+  $("myId").textContent = myId || "introuvable";
+  renderWho(); renderRecru(); renderAnn();
+  if (isF()) await loadPrivate(); else { C = []; N = {}; J = []; M = []; sel = null; }
+  renderTeam(); renderCand(); route();
+}
+function renderWho() {
+  document.body.classList.toggle("auth", isF());
+  $("rAdmin").hidden = !isA(); $("annForm").hidden = !isA(); $("teamAdmin").hidden = !isA();
+  if (!me) { $("who").innerHTML = `<a class="btn sm light" href="#connexion">Espace équipe</a>`; return; }
+  const name = prof?.nom || me.user_metadata?.full_name || me.user_metadata?.name || "Connecté";
+  $("who").innerHTML = `<span>${esc(name)}${prof ? " · " + esc(posteLabel(prof.poste)) + (prof.admin ? " · Admin du site" : "") : ""}</span><button class="btn sm light" type="button" id="logout">Déconnexion</button>`;
+  $("logout").onclick = logout;
+}
+
+/* ---------- Chargement des données ---------- */
+const loaders = {
+  candidats: async () => { const { data, error } = await sb.from("candidats").select("*"); if (!error) { C = data; if (sel && !C.some(c => c.id === sel)) sel = null; } renderCand(); },
+  notes:     async () => { const { data, error } = await sb.from("notes").select("*"); if (!error) { N = {}; data.forEach(n => N[n.id] = n); } renderCand(); },
+  journal:   async () => { const { data, error } = await sb.from("journal").select("*").order("at", { ascending:false }).limit(300); if (!error) J = data; renderLog(); },
+  membres:   async () => { if (isF()) { const { data, error } = await sb.from("membres").select("*"); if (!error) M = data; } await loaders.equipe(); },
+  equipe:    async () => { const { data, error } = await sb.from("equipe_publique").select("*"); if (!error) E = data; else $("team").innerHTML = `<div class="empty">Impossible de charger l'équipe.</div>`; renderTeam(); },
+  site:      async () => { const { data } = await sb.from("site").select("*").eq("id", "recrutement").maybeSingle(); R = data?.data || {}; renderRecru(); },
+  annonces:  async () => { const { data, error } = await sb.from("annonces").select("*").order("at", { ascending:false }).limit(20); if (!error) A = data; renderAnn(); }
+};
+async function loadPrivate() { await Promise.all([loaders.candidats(), loaders.notes(), loaders.journal(), loaders.membres()]); }
+const pending = {};
+function refetch(t) { if (!loaders[t]) return; clearTimeout(pending[t]); pending[t] = setTimeout(() => loaders[t](), 150); }
+
+async function log(texte, c) {
+  try { await sb.from("journal").insert({ texte, cand: c?.id || null, cand_nom: c?.nom || null, par: myId, par_nom: prof?.nom || "" }); } catch {}
+}
+
+/* ---------- Recrutement ---------- */
+function recState() {
+  const r = R || {}, now = Date.now(), d = r.debut ? Date.parse(r.debut) : null, f = r.fin ? Date.parse(r.fin) : null;
+  if (!r.ouvert) return { k:"closed", t:"Recrutements fermés" };
+  if (d && now < d) return { k:"soon", t:"Ouverture prochaine" };
+  if (f && now > f) return { k:"closed", t:"Recrutements terminés" };
+  return { k:"open", t:"Recrutements ouverts" };
+}
+function recCard(big) {
+  if (R == null) return `<span class="rstate">Chargement…</span>`;
+  const r = R, st = recState(), link = r.lien && /^https:\/\//.test(r.lien) ? r.lien : "";
+  const dates = (r.debut || r.fin) ? `<dl class="rdates">${r.debut ? `<dt>Début</dt><dd>${esc(fDate(r.debut))}</dd>` : ""}${r.fin ? `<dt>Fin</dt><dd>${esc(fDate(r.fin))}</dd>` : ""}${r.places ? `<dt>Places</dt><dd>${esc(r.places)}</dd>` : ""}</dl>` : "";
+  let left = "";
+  if (st.k === "open" && r.fin) { const h = Math.max(0, Math.round((Date.parse(r.fin) - Date.now()) / 36e5)); left = `<span class="count">${h >= 48 ? "Encore " + Math.round(h / 24) + " jours" : "Encore " + h + " h"}</span>`; }
+  const msg = r.message ? `<p>${esc(r.message)}</p>` : `<p>${st.k === "open" ? "Les candidatures sont ouvertes. Remplis le formulaire pour tenter ta chance." : st.k === "soon" ? "Les candidatures ouvriront bientôt. Reste attentif aux annonces." : "Aucun recrutement en cours. Les prochaines dates seront annoncées ici et sur le Discord."}</p>`;
+  const btn = st.k === "open" && link ? `<div class="row"><a class="btn red" href="${esc(link)}" target="_blank" rel="noopener">Postuler maintenant</a></div>` : (!big ? `<div class="row"><a class="btn light" href="#recrutement">En savoir plus</a></div>` : "");
+  return `<span class="rstate"><i></i>${st.t}</span>${left}${msg}${dates}${btn}`;
+}
+function renderRecru() {
+  const k = R == null ? "" : recState().k;
+  $("rHero").className = "rcard " + k; $("rHero").innerHTML = recCard(false);
+  $("rPage").className = "rcard big " + k; $("rPage").innerHTML = recCard(true);
+  const cond = R?.conditions ? R.conditions.split("\n").map(s => s.trim()).filter(Boolean) : DEF_COND;
+  $("rCond").innerHTML = `<ul>${cond.map(c => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  if (isA() && R && !document.activeElement?.closest("#rForm")) {
+    $("rOuvert").checked = !!R.ouvert; $("rDebut").value = R.debut || ""; $("rFin").value = R.fin || "";
+    $("rLien").value = R.lien || ""; $("rPlaces").value = R.places || ""; $("rMsg").value = R.message || "";
+    $("rCondIn").value = R.conditions ?? DEF_COND.join("\n");
+  }
+}
+setInterval(renderRecru, 60000);
+$("rForm").onsubmit = async e => { e.preventDefault(); if (!isA()) return;
+  const lien = $("rLien").value.trim();
+  if (lien && !/^https:\/\//.test(lien)) { $("rSaved").textContent = "Le lien doit commencer par https://"; return; }
+  const was = !!R?.ouvert;
+  const d = { ouvert: $("rOuvert").checked, debut: $("rDebut").value, fin: $("rFin").value, lien, places: $("rPlaces").value, message: $("rMsg").value.trim(), conditions: $("rCondIn").value.trim(), majPar: prof.nom };
+  const { error } = await sb.from("site").upsert({ id: "recrutement", data: d, updated_at: new Date().toISOString() });
+  if (error) { $("rSaved").textContent = "Échec de l'enregistrement."; return; }
+  $("rSaved").textContent = "Enregistré."; R = d; renderRecru();
+  log(was !== d.ouvert ? (d.ouvert ? "a ouvert les recrutements" : "a fermé les recrutements") : "a modifié les infos de recrutement");
+};
+
+/* ---------- Annonces ---------- */
+function renderAnn() {
+  if (!sb) { $("annonces").innerHTML = `<div class="empty">Aucune annonce.</div>`; return; }
+  $("annonces").innerHTML = A.length ? A.map(a => `<article class="ann"><h3>${esc(a.titre)}</h3><time>${esc(fmt(a.at))}${a.par_nom ? " · " + esc(a.par_nom) : ""}</time><p>${esc(a.texte)}</p>${isA() ? `<div class="row"><button class="btn ghost sm" type="button" data-ann="${esc(a.id)}">Supprimer</button></div>` : ""}</article>`).join("") : `<div class="empty">Aucune annonce pour le moment.</div>`;
+}
+$("annForm").onsubmit = async e => { e.preventDefault(); if (!isA()) return;
+  const titre = $("aTitre").value.trim(), texte = $("aTxt").value.trim(); if (!titre || !texte) return;
+  const { error } = await sb.from("annonces").insert({ titre, texte, par_nom: prof.nom });
+  if (error) { banner("Publication impossible."); return; }
+  $("aTitre").value = ""; $("aTxt").value = ""; loaders.annonces(); log(`a publié l'annonce « ${titre} »`);
+};
+$("annonces").onclick = e => { const b = e.target.closest("[data-ann]"); if (!b || !isA()) return;
+  ask("Supprimer cette annonce ?", "Elle ne sera plus visible sur le site.", async () => { await sb.from("annonces").delete().eq("id", b.dataset.ann); loaders.annonces(); }, "", "Supprimer"); };
+
+/* ---------- Équipe ---------- */
+function renderTeam() {
+  if (!sb) { $("team").innerHTML = `<div class="empty">L'équipe s'affichera une fois Supabase configuré.</div>`; return; }
+  $("team").innerHTML = POSTES.map(([k, , plural]) => {
+    const L = E.filter(m => m.poste === k).sort((a, b) => ts(a.created_at) - ts(b.created_at));
+    const top = k === "gerant" || k === "cogerant";
+    const cards = L.length ? L.map(m => `<div class="member ${top ? "top" : ""}"><span class="av">${esc(initial(m.nom))}</span><div><b>${esc(m.nom)}</b>${m.roblox ? `<span>Roblox : ${esc(m.roblox)}</span>` : ""}</div></div>`).join("") : `<div class="empty">Aucun membre pour l'instant.</div>`;
+    return `<div class="tgroup"><h3>${esc(plural)} <small>${L.length}</small></h3><div class="tgrid ${top ? "lead2" : ""}">${cards}</div></div>`;
+  }).join("");
+  if (!isA()) return;
+  const order = p => POSTES.findIndex(x => x[0] === p);
+  const L = [...M].sort((a, b) => order(a.poste) - order(b.poste) || a.nom.localeCompare(b.nom));
+  $("mTable").innerHTML = `<thead><tr><th>Nom</th><th>ID Discord</th><th>Poste</th><th>Roblox</th><th>Admin du site</th><th></th></tr></thead><tbody>${L.map(m => `<tr>
+    <td><b>${esc(m.nom)}</b>${m.discord_id === myId ? " <small>(toi)</small>" : ""}</td><td><code>${esc(m.discord_id)}</code></td>
+    <td>${canTouch(m) && m.discord_id !== myId ? `<select data-poste="${esc(m.discord_id)}" aria-label="Poste de ${esc(m.nom)}">${POSTES.filter(p => p[0] !== "gerant" || canGiveGerant()).map(([k, l]) => `<option value="${k}" ${m.poste === k ? "selected" : ""}>${l}</option>`).join("")}</select>` : esc(posteLabel(m.poste))}</td>
+    <td>${esc(m.roblox)}</td>
+    <td>${isSA() && m.discord_id !== myId ? `<label class="chk"><input type="checkbox" data-adm="${esc(m.discord_id)}" ${m.admin ? "checked" : ""}> Admin</label>` : (m.admin ? "Oui" : "")}</td>
+    <td>${canTouch(m) && m.discord_id !== myId ? `<button class="btn ghost sm" type="button" data-rm="${esc(m.discord_id)}">Retirer</button>` : ""}</td></tr>`).join("")}</tbody>`;
+  [...$("tPoste").options].forEach(o => o.disabled = o.value === "gerant" && !canGiveGerant());
+}
+$("teamForm").onsubmit = async e => { e.preventDefault(); if (!isA()) return;
+  const m = { discord_id: $("tId").value.trim(), nom: $("tNom").value.trim(), poste: $("tPoste").value, roblox: $("tRbx").value.trim() };
+  if (!/^[0-9]{15,21}$/.test(m.discord_id)) { $("teamMsg").textContent = "L'ID Discord doit contenir uniquement des chiffres (15 à 21)."; return; }
+  const { error } = await sb.from("membres").insert(m);
+  if (error) { $("teamMsg").textContent = error.code === "23505" ? "Cet ID Discord est déjà dans l'équipe." : "Ajout impossible (droits insuffisants ?)."; return; }
+  $("teamMsg").textContent = ""; ["tId","tNom","tRbx"].forEach(i => $(i).value = "");
+  loaders.membres(); log(`a ajouté ${m.nom} à l'équipe (${posteLabel(m.poste)})`);
+};
+$("mTable").addEventListener("change", async e => {
+  const a = e.target.closest("[data-adm]");
+  if (a && isSA()) { const m = M.find(x => x.discord_id === a.dataset.adm);
+    const { error } = await sb.from("membres").update({ admin: a.checked }).eq("discord_id", a.dataset.adm);
+    if (error) banner("Changement impossible."); else log(a.checked ? `a nommé ${m?.nom} admin du site` : `a retiré les droits d'admin du site à ${m?.nom}`);
+    loaders.membres(); return; }
+  const s = e.target.closest("[data-poste]"); if (!s || !isA()) return;
+  const m = M.find(x => x.discord_id === s.dataset.poste);
+  const { error } = await sb.from("membres").update({ poste: s.value }).eq("discord_id", s.dataset.poste);
+  if (error) { banner("Changement de poste impossible."); } else log(`a passé ${m?.nom || "un membre"} au poste de ${posteLabel(s.value)}`);
+  loaders.membres(); });
+$("mTable").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b || !isA()) return;
+  const m = M.find(x => x.discord_id === b.dataset.rm);
+  ask(`Retirer ${m?.nom || "ce membre"} ?`, "Il perdra immédiatement l'accès à l'espace équipe et disparaîtra de la page L'équipe.", async () => {
+    const { error } = await sb.from("membres").delete().eq("discord_id", b.dataset.rm); if (error) throw error;
+    log(`a retiré ${m?.nom || "un membre"} de l'équipe`); loaders.membres(); }, "", "Retirer"); });
+
+/* ---------- Barème : statut ---------- */
+function status(c) {
+  if (c.exclu) return { l: c.exclu.type === "blacklist" ? "Blacklisté" : "Exclu", k:"bad", g:"bad" };
+  for (const p of PH) {
+    const n = N[c.id + "_p" + p.n];
+    if (!n) return { l: "Phase " + p.n + " / 5", k:"run", g:"cours", cur:p.n };
+    if (n.decision === "echec") return { l: "Éliminé · phase " + p.n, k:"bad", g:"bad" };
+  }
+  return { l:"Titularisé", k:"ok", g:"ok" };
+}
+const dr = (cid, n) => drafts[cid + "_p" + n] ||= { s:{}, note:"", chk:false, com:"" };
+function total(p, d) {
+  if (p.note) { const v = parseFloat(String(d.note).replace(",", ".")); return isNaN(v) ? null : Math.max(0, Math.min(20, v)); }
+  if (p.crit.some(([k]) => d.s[k] == null)) return null;
+  return p.crit.reduce((a, [k]) => a + d.s[k], 0);
+}
+function canOk(p, d) { const t = total(p, d); if (t == null) return false; if (p.min && t < p.min) return false; if (p.chk && !d.chk) return false; return true; }
+const needTxt = (p, t) => p.min ? (t == null ? `Minimum requis : ${p.min}/20` : t >= p.min ? `Seuil atteint (${p.min}/20)` : `Sous le seuil de ${p.min}/20`) : "Décision du formateur";
+
+/* ---------- Barème : rendu ---------- */
+function renderCand() { if (!isF()) return; renderStats(); renderList(); renderDetail(); }
+function renderStats() {
+  const g = { cours:0, ok:0, bad:0 }; C.forEach(c => g[status(c).g]++);
+  $("stats").innerHTML = `<div class="stat"><b>${C.length}</b><span>Candidats</span></div><div class="stat"><b>${g.cours}</b><span>En cours</span></div><div class="stat g"><b>${g.ok}</b><span>Titularisés</span></div><div class="stat r"><b>${g.bad}</b><span>Éliminés / exclus</span></div>`;
+}
+function renderChips() { $("chips").innerHTML = FILTRES.map(([k, l]) => `<button class="chip" type="button" data-f="${k}" aria-pressed="${filt === k}">${l}</button>`).join(""); }
+function renderList() {
+  const q = $("q").value.trim().toLowerCase();
+  const L = C.filter(c => (filt === "tous" || status(c).g === filt) && (!q || (c.nom + " " + (c.discord || "")).toLowerCase().includes(q))).sort((a, b) => ts(b.created_at) - ts(a.created_at));
+  if (!L.length) { $("list").innerHTML = `<div class="empty">${C.length ? "Aucun candidat ne correspond." : "Aucun candidat pour l'instant. Ajoute le premier ci-dessus."}</div>`; return; }
+  $("list").innerHTML = L.map(c => { const s = status(c);
+    const pips = PH.map(p => { const n = N[c.id + "_p" + p.n]; return `<span class="pip ${n ? (n.decision === "valide" ? "v" : "e") : (s.cur === p.n ? "c" : "")}"></span>`; }).join("");
+    return `<button class="item" type="button" data-c="${esc(c.id)}" aria-current="${sel === c.id}"><b>${esc(c.nom)}</b><span class="tag ${s.k}">${esc(s.l)}</span><span class="pips">${pips}</span></button>`; }).join("");
+}
+function phaseHTML(c, p, s) {
+  const n = N[c.id + "_p" + p.n];
+  let tag, body;
+  if (n) {
+    tag = n.decision === "valide" ? `<span class="tag ok">${p.yes || "Validée"}</span>` : `<span class="tag bad">${p.no || "Échec"}</span>`;
+    const sc = p.note ? "" : p.crit.map(([k, l]) => `${esc(l)} : ${esc(n.scores?.[k] ?? "–")}/5`).join(" · ");
+    body = `<dl class="done">${n.total != null ? `<dt>Note</dt><dd><b>${esc(n.total)}/20</b>${sc ? `<br><small>${sc}</small>` : ""}</dd>` : ""}${p.chk ? `<dt>${esc(p.chk)}</dt><dd>${n.chk ? "Oui" : "Non"}</dd>` : ""}<dt>Formateur</dt><dd>${esc(n.par_nom || "")}</dd><dt>Date</dt><dd>${esc(fmt(n.at))}</dd>${n.com ? `<dt>Commentaire</dt><dd>${esc(n.com)}</dd>` : ""}</dl>${isA() ? `<div class="row mt"><button class="btn ghost" type="button" data-undo="${p.n}">Annuler cette décision</button></div>` : ""}`;
+  } else if (s.cur !== p.n) {
+    tag = `<span class="tag lock">${s.g === "bad" ? "Fermée" : "Verrouillée"}</span>`;
+    body = `<div class="lockmsg">${s.g === "bad" ? "Le parcours de ce candidat est terminé." : "Disponible une fois la phase " + (p.n - 1) + " validée."}</div>`;
+  } else {
+    tag = `<span class="tag run">À évaluer</span>`;
+    const d = dr(c.id, p.n), t = total(p, d);
+    const grid = p.note
+      ? `<label class="f" for="nt">Note du questionnaire (sur 20)</label><input type="number" id="nt" data-k="note" min="0" max="20" step="0.5" inputmode="decimal" value="${esc(d.note)}" style="max-width:160px">`
+      : p.crit.map(([k, l]) => `<div class="crit"><span>${esc(l)}</span><div class="seg" role="group" aria-label="${esc(l)}">${[0,1,2,3,4,5].map(v => `<button type="button" data-s="${k}" data-v="${v}" aria-pressed="${d.s[k] === v}">${v}</button>`).join("")}</div></div>`).join("");
+    const nk = p.min && t != null ? (t >= p.min ? "ok" : "bad") : "";
+    body = `${grid}<div class="total"><b id="tot">${t == null ? "–" : t}/20</b><span class="need ${nk}" id="need">${needTxt(p, t)}</span></div>
+      ${p.chk ? `<label class="chk"><input type="checkbox" data-k="chk" ${d.chk ? "checked" : ""}> ${esc(p.chk)}</label>` : ""}
+      <label class="f" for="com">Commentaire (facultatif)</label><textarea id="com" data-k="com" maxlength="600">${esc(d.com)}</textarea>
+      <p class="note">Évalué par : <b>${esc(prof?.nom || "")}</b></p>
+      <div class="row mt"><button class="btn ok" type="button" id="bOk" data-dec="valide" ${canOk(p, d) ? "" : "disabled"}>${p.yes || "Valider la phase"}</button><button class="btn no" type="button" data-dec="echec">${p.no || "Échec"}</button></div>`;
+  }
+  return `<div class="phase"><div class="ph-h"><h3>Phase ${p.n} · ${esc(p.t)}<small>${esc(p.h)}</small></h3>${tag}</div><div class="ph-b">${body}</div></div>`;
+}
+function renderDetail(force) {
+  const c = C.find(x => x.id === sel);
+  const sig = JSON.stringify([c, PH.map(p => c && N[c.id + "_p" + p.n]), prof?.poste]);
+  if (!force && sig === lastSig) return; lastSig = sig;
+  if (!c) { $("detail").innerHTML = `<div class="empty">Sélectionne un candidat dans la liste pour le noter, ou ajoutes-en un.</div>`; return; }
+  const s = status(c);
+  $("detail").innerHTML = `<div class="dh"><div><h2>${esc(c.nom)}</h2><div class="meta">${c.discord ? "Discord : " + esc(c.discord) + " · " : ""}Ajouté le ${esc(fmt(c.created_at))}${c.par_nom ? " par " + esc(c.par_nom) : ""}${c.exclu ? `<br><b>${c.exclu.type === "blacklist" ? "Blacklisté" : "Exclu"}</b> : ${esc(c.exclu.motif)} (${esc(c.exclu.par_nom || "")})` : ""}</div></div>
+    <div class="row"><span class="tag ${s.k}">${esc(s.l)}</span>${c.exclu ? (isA() ? `<button class="btn ghost" type="button" id="unex">Lever l'exclusion</button>` : "") : `<button class="btn" type="button" id="ex">Exclure</button>`}${isA() ? `<button class="btn ghost" type="button" id="del">Supprimer</button>` : ""}</div></div>
+    ${PH.map(p => phaseHTML(c, p, s)).join("")}`;
+}
+function refreshActions() {
+  const c = C.find(x => x.id === sel); if (!c) return; const p = PH[status(c).cur - 1]; if (!p) return;
+  const d = dr(c.id, p.n), t = total(p, d);
+  if ($("tot")) $("tot").textContent = (t == null ? "–" : t) + "/20";
+  if ($("need")) { $("need").className = "need " + (p.min && t != null ? (t >= p.min ? "ok" : "bad") : ""); $("need").textContent = needTxt(p, t); }
+  if ($("bOk")) $("bOk").disabled = !canOk(p, d);
+}
+
+/* ---------- Barème : actions ---------- */
+$("addForm").onsubmit = async e => { e.preventDefault(); if (!isF()) return;
+  const nom = $("nNom").value.trim(), discord = $("nDisc").value.trim(); if (!nom) return;
+  if (C.some(c => c.nom.toLowerCase() === nom.toLowerCase())) { banner("Un candidat porte déjà ce pseudo."); return; }
+  $("addBtn").disabled = true;
+  const { data, error } = await sb.from("candidats").insert({ nom, discord, par: myId, par_nom: prof.nom }).select().single();
+  if (error) banner("Impossible d'ajouter le candidat.");
+  else { sel = data.id; $("nNom").value = ""; $("nDisc").value = ""; banner(""); log("a ajouté le candidat", data); await loaders.candidats(); renderDetail(true); }
+  $("addBtn").disabled = false;
+};
+$("q").oninput = renderList;
+$("chips").onclick = e => { const b = e.target.closest("[data-f]"); if (!b) return; filt = b.dataset.f; renderChips(); renderList(); };
+$("list").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; sel = b.dataset.c; renderList(); renderDetail(true);
+  if (innerWidth < 900) $("detail").scrollIntoView({ behavior:"smooth", block:"start" }); };
+
+$("detail").addEventListener("click", e => {
+  const c = C.find(x => x.id === sel); if (!c) return; const s = status(c);
+  const sb_ = e.target.closest("[data-s]");
+  if (sb_) { dr(c.id, s.cur).s[sb_.dataset.s] = +sb_.dataset.v; sb_.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === sb_)); refreshActions(); return; }
+  const db_ = e.target.closest("[data-dec]");
+  if (db_ && !db_.disabled) {
+    const p = PH[s.cur - 1], d = dr(c.id, p.n), dec = db_.dataset.dec, t = total(p, d), lab = dec === "valide" ? (p.yes || "Validée") : (p.no || "Échec");
+    ask(`Phase ${p.n} : ${lab}`, dec === "valide" ? (p.n === 5 ? `${c.nom} sera titularisé au sein de la FIM Oméga-1.` : `${c.nom} passera à la phase ${p.n + 1}.`) : `${c.nom} sera éliminé. Une seule tentative est accordée : il devra refaire le formulaire au prochain recrutement.`,
+      async () => { const sc = {}; (p.crit || []).forEach(([k]) => { if (d.s[k] != null) sc[k] = d.s[k]; });
+        const { error } = await sb.from("notes").insert({ id: c.id + "_p" + p.n, cand: c.id, phase: p.n, scores: sc, total: t, chk: !!d.chk, decision: dec, com: d.com.trim(), par: myId, par_nom: prof.nom });
+        if (error) { banner(error.code === "23505" ? "Une décision a déjà été prise pour cette phase par un autre formateur." : "Enregistrement impossible."); await loaders.notes(); return; }
+        delete drafts[c.id + "_p" + p.n]; await loaders.notes(); renderDetail(true);
+        log(dec === "valide" ? (p.n === 5 ? "a titularisé le candidat (phase 5 validée)" : `a validé la phase ${p.n}`) : `a mis en échec la phase ${p.n}`, c); }, "", lab);
+    return;
+  }
+  const u = e.target.closest("[data-undo]");
+  if (u && isA()) { const n = +u.dataset.undo;
+    ask(`Annuler la phase ${n} ?`, "La décision sera effacée et la phase pourra être notée à nouveau. À utiliser seulement en cas d'erreur.", async () => {
+      const { error } = await sb.from("notes").delete().eq("id", c.id + "_p" + n); if (error) throw error;
+      await loaders.notes(); renderDetail(true); log(`a annulé la décision de la phase ${n}`, c); }, "", "Annuler la décision"); return; }
+  if (e.target.id === "ex") {
+    ask(`Exclure ${c.nom} ?`, "Le parcours du candidat s'arrête immédiatement.", async () => {
+      const type = $("exT").value, motif = $("exM").value.trim() || $("exT").selectedOptions[0].textContent;
+      const { error } = await sb.from("candidats").update({ exclu: { type: type === "leak" ? "blacklist" : "exclu", motif, par: myId, par_nom: prof.nom, at: new Date().toISOString() } }).eq("id", c.id);
+      if (error) throw error; await loaders.candidats(); renderDetail(true);
+      log(type === "leak" ? `a blacklisté le candidat (${motif})` : `a exclu le candidat (${motif})`, c); },
+      `<label class="f" for="exT">Motif</label><select id="exT"><option value="ethique">Manquement à l'éthique / Code pénal</option><option value="comport">Troll / manque de respect</option><option value="leak">Leak de l'académie (blacklist)</option></select><label class="f" for="exM">Précisions</label><input type="text" id="exM" maxlength="120">`, "Exclure"); return; }
+  if (e.target.id === "unex" && isA()) { ask("Lever l'exclusion ?", "Le candidat reprendra son parcours là où il s'était arrêté.", async () => {
+      const { error } = await sb.from("candidats").update({ exclu: null }).eq("id", c.id); if (error) throw error;
+      await loaders.candidats(); renderDetail(true); log("a levé l'exclusion du candidat", c); }, "", "Lever"); return; }
+  if (e.target.id === "del" && isA()) { ask(`Supprimer ${c.nom} ?`, "Le candidat et toutes ses notes seront supprimés définitivement. L'historique est conservé.", async () => {
+      const { error } = await sb.from("candidats").delete().eq("id", c.id); if (error) throw error;
+      log("a supprimé le candidat", c); sel = null; await Promise.all([loaders.candidats(), loaders.notes()]); renderDetail(true); }, "", "Supprimer"); }
+});
+$("detail").addEventListener("input", e => { const k = e.target.dataset.k; if (!k) return; const c = C.find(x => x.id === sel); if (!c) return;
+  const d = dr(c.id, status(c).cur); d[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; refreshActions(); });
+
+/* ---------- Historique ---------- */
+function renderLog() {
+  const q = $("hq").value.trim().toLowerCase();
+  const L = J.filter(j => !q || ((j.cand_nom || "") + " " + (j.par_nom || "") + " " + j.texte).toLowerCase().includes(q));
+  $("log").innerHTML = L.length ? L.map(j => `<li><time>${esc(fmt(j.at))}</time><span><b>${esc(j.par_nom)}</b> ${esc(j.texte)}${j.cand_nom ? ` : <b>${esc(j.cand_nom)}</b>` : ""}</span></li>`).join("") : `<li class="empty">${J.length ? "Rien ne correspond." : "Aucune action pour l'instant."}</li>`;
+}
+$("hq").oninput = renderLog;
+
+/* ---------- Fenêtre de confirmation ---------- */
+let mCb = null;
+function ask(t, p, cb, extra, label) { $("mT").textContent = t; $("mP").textContent = p; $("mX").innerHTML = extra || ""; $("mYes").textContent = label || "Confirmer"; mCb = cb; $("ov").classList.add("on"); $("mNo").focus(); }
+function closeM() { $("ov").classList.remove("on"); mCb = null; }
+$("mNo").onclick = closeM;
+$("ov").onclick = e => { if (e.target.id === "ov") closeM(); };
+addEventListener("keydown", e => { if (e.key === "Escape") closeM(); });
+$("mYes").onclick = async () => { const cb = mCb; $("mYes").disabled = true;
+  try { if (cb) await cb(); } catch { banner("L'action a échoué. Vérifie tes droits et ta connexion."); }
+  $("mYes").disabled = false; closeM(); };
+
+/* ---------- Démarrage ---------- */
+renderChips(); renderWho(); renderTeam(); renderRecru(); renderAnn(); route();
+if (sb) {
+  loaders.site(); loaders.annonces(); loaders.equipe();
+  sb.channel("academie").on("postgres_changes", { event: "*", schema: "public" }, p => {
+    refetch(p.table); if (p.table === "site") refetch("site");
+  }).subscribe();
+  let first = true;
+  sb.auth.onAuthStateChange((ev, session) => {
+    // Évite les rechargements inutiles quand seul le jeton est rafraîchi
+    if (!first && ev === "TOKEN_REFRESHED") return; first = false;
+    setTimeout(() => setUser(session?.user), 0);
+  });
+} else { R = {}; renderRecru(); }

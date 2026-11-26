@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Académie Oméga-1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hdr">
+  <div class="hdr-in">
+    <a href="#accueil" class="brand"><span class="logo">Ω</span><span><b>Académie Oméga-1</b><small>FIM Oméga-1 · Comité d'Éthique</small></span></a>
+    <nav id="nav">
+      <a href="#accueil" data-r="accueil">Accueil</a>
+      <a href="#recrutement" data-r="recrutement">Recrutement</a>
+      <a href="#academie" data-r="academie">L'équipe</a>
+      <a href="#candidats" data-r="candidats" class="priv">Candidats</a>
+      <a href="#historique" data-r="historique" class="priv">Historique</a>
+    </nav>
+    <div class="who" id="who"><a class="btn sm light" href="#connexion">Connexion formateur</a></div>
+  </div>
+</header>
+
+<div class="banner" id="banner" hidden><div id="bannerTxt"></div></div>
+
+<!-- ACCUEIL -->
+<section class="view" id="v-accueil">
+  <div class="hero band">
+    <div class="wrap hero-in">
+      <div>
+        <h1>Bienvenue à l'Académie Oméga-1</h1>
+        <p class="lead">L'Académie forme et sélectionne les futurs agents de la FIM Oméga-1, bras armé du Comité d'Éthique de la Fondation SCP. Ici, tu trouveras les dates de recrutement, le programme de formation et l'équipe qui t'encadrera.</p>
+        <div class="row"><a class="btn red" href="#recrutement">Recrutement</a><a class="btn light" href="#programme">Le programme</a></div>
+      </div>
+      <div class="rcard" id="rHero"><span class="rstate">Chargement…</span></div>
+    </div>
+  </div>
+  <div class="band" id="annoncesBand">
+    <div class="wrap">
+      <h2>Annonces</h2>
+      <div id="annonces"><div class="empty">Chargement…</div></div>
+      <form id="annForm" class="card pad mt" hidden>
+        <h3 class="h-sm">Publier une annonce</h3>
+        <label class="f" for="aTitre">Titre</label><input type="text" id="aTitre" required maxlength="80">
+        <label class="f" for="aTxt">Texte</label><textarea id="aTxt" required maxlength="1500"></textarea>
+        <div class="row mt"><button class="btn dark" type="submit">Publier</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="band alt" id="programme">
+    <div class="wrap">
+      <h2>Programme de formation</h2>
+      <ol class="track" aria-label="Les 5 phases">
+        <li><b>1</b><span>Formation tactique</span></li>
+        <li><b>2</b><span>Questionnaire</span></li>
+        <li><b>3</b><span>Protection rapprochée</span></li>
+        <li><b>4</b><span>Aptitude terrain</span></li>
+        <li><b>5</b><span>Test final</span></li>
+      </ol>
+      <div class="phases-grid">
+        <article class="pcard"><span class="num">Phase 1</span><h3>Formation tactique</h3><p>Les bases du terrain.</p><ul><li><b>Tir :</b> viser juste, recharger, tirer en se déplaçant</li><li><b>CQB :</b> entrer dans un bâtiment et sécuriser les pièces en équipe</li><li><b>Faces :</b> garde-à-vous, repos, demi-tour, salut, formations</li><li><b>Sécurité :</b> aucun tir allié, arme baissée en zone sûre</li></ul><p class="val">Validation : évaluation pratique par le formateur</p></article>
+        <article class="pcard"><span class="num">Phase 2</span><h3>Questionnaire</h3><p>Connaître l'unité et ses règles.</p><ul><li>Rôle et missions de la FIM Oméga-1</li><li>Hiérarchie et grades</li><li>Code d'éthique, Code pénal, règles d'engagement</li><li>Communications radio (SITREP, indicatifs)</li></ul><p class="val">Validation : 15/20 minimum</p></article>
+        <article class="pcard"><span class="num">Phase 3</span><h3>Protection rapprochée</h3><p>Protéger une personnalité (VIP).</p><ul><li>Se placer correctement autour de la VIP</li><li>L'escorter en sécurité d'un point à un autre</li><li>Réagir à une attaque : couvrir, riposter, évacuer</li></ul><p class="val">Validation : mise en situation, la VIP doit arriver saine et sauve</p></article>
+        <article class="pcard"><span class="num">Phase 4</span><h3>Aptitude terrain</h3><p>Être capable d'aller sur le terrain.</p><ul><li>Rester calme face à la pression et aux imprévus</li><li>Bonne décision face à un civil, un blessé, une reddition ou un hostile</li><li>SITREP clair pendant l'action</li><li>Respect des ordres et de la hiérarchie</li></ul><p class="val">Validation : apte / non apte, décision du formateur</p></article>
+        <article class="pcard wide"><span class="num">Phase 5</span><h3>Test final</h3><p>Une mission complète en conditions réelles : briefing, intervention, interpellation, protection des victimes et rapport final. Notation sur la tactique, la communication, le respect de l'éthique et le comportement.</p><p class="val">Validation : 15/20 minimum et avis favorable du jury. En cas de réussite, titularisation au sein de la FIM Oméga-1.</p></article>
+      </div>
+    </div>
+  </div>
+  <div class="band">
+    <div class="wrap rules-in">
+      <h2>Règles de l'académie</h2>
+      <ol class="rules">
+        <li>Seul le formateur en charge d'une phase peut la valider.</li>
+        <li><b>Une seule tentative est accordée.</b> En cas d'échec, le candidat refait le formulaire et recommence depuis le début au prochain recrutement.</li>
+        <li>Tout manquement au Code d'éthique, au Code pénal ou à un règlement entraîne une <b>exclusion immédiate</b>.</li>
+        <li>Le troll, le manque de respect et tout comportement déplacé entraînent une <b>exclusion de l'académie</b>.</li>
+        <li>Toute fuite d'informations sur l'académie (questions, épreuves, documents) peut entraîner un <b>blacklist</b>.</li>
+      </ol>
+    </div>
+  </div>
+  <footer class="foot"><b>SÉCURISER. CONTENIR. PROTÉGER.</b><span>Académie Oméga-1 · Fondation SCP RP</span></footer>
+</section>
+
+<!-- RECRUTEMENT -->
+<section class="view" id="v-recrutement">
+  <div class="hero band slim"><div class="wrap">
+    <h1>Recrutement</h1>
+    <p class="lead">Toutes les informations pour rejoindre l'Académie Oméga-1.</p>
+  </div></div>
+  <div class="band"><div class="wrap recru">
+    <div class="rcard big" id="rPage"><span class="rstate">Chargement…</span></div>
+    <div>
+      <h2 class="h-md">Conditions</h2>
+      <div id="rCond" class="prose"></div>
+      <h2 class="h-md mt">Comment postuler</h2>
+      <ol class="steps">
+        <li>Remplis le formulaire de candidature pendant une période de recrutement.</li>
+        <li>Si ta candidature est retenue, tu es convoqué à la phase 1.</li>
+        <li>Valide les 5 phases de la formation, dans l'ordre.</li>
+        <li>Réussis le test final pour être titularisé au sein de la FIM Oméga-1.</li>
+      </ol>
+      <p class="note">Rappel : une seule tentative est accordée. En cas d'échec, il faudra repostuler au prochain recrutement.</p>
+    </div>
+  </div></div>
+  <div class="band alt" id="rAdmin" hidden><div class="wrap">
+    <h2 class="h-md">Gérer le recrutement</h2>
+    <form id="rForm" class="rform">
+      <label class="chk span2"><input type="checkbox" id="rOuvert"> Recrutement ouvert</label>
+      <div><label class="f" for="rDebut">Début</label><input type="datetime-local" id="rDebut"></div>
+      <div><label class="f" for="rFin">Fin</label><input type="datetime-local" id="rFin"></div>
+      <div class="span2"><label class="f" for="rLien">Lien du formulaire (https://…)</label><input type="url" id="rLien" placeholder="https://"></div>
+      <div class="span2"><label class="f" for="rPlaces">Places disponibles (facultatif)</label><input type="number" id="rPlaces" min="0" max="999" style="max-width:160px"></div>
+      <div class="span2"><label class="f" for="rMsg">Message affiché</label><textarea id="rMsg" maxlength="600" placeholder="Ex : Les recrutements de décembre sont ouverts, bonne chance à tous !"></textarea></div>
+      <div class="span2"><label class="f" for="rCondIn">Conditions (une par ligne)</label><textarea id="rCondIn" maxlength="1200" style="min-height:120px"></textarea></div>
+      <div class="span2 row"><button class="btn dark" type="submit">Enregistrer</button><span class="note" id="rSaved"></span></div>
+    </form>
+  </div></div>
+</section>
+
+<!-- ACADEMIE -->
+<section class="view" id="v-academie">
+  <div class="hero band slim"><div class="wrap">
+    <h1>L'équipe de l'académie</h1>
+    <p class="lead">Les membres qui dirigent, forment et encadrent les futurs agents de la FIM Oméga-1.</p>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <div id="team"><div class="empty">Chargement…</div></div>
+    <div id="teamAdmin" hidden>
+      <h2 class="h-md mt">Gérer l'équipe</h2>
+      <p class="sub">Ajoute un membre avec son ID Discord : il pourra se connecter avec Discord et aura les droits de son poste. Gérant et co-gérants gèrent le site, formateurs et encadrants notent les candidats. Un « Admin du site » gère tout, quel que soit son poste.</p>
+      <form id="teamForm" class="card pad tform">
+        <div><label class="f" for="tId">ID Discord</label><input type="text" id="tId" required inputmode="numeric" pattern="[0-9]{15,21}" maxlength="21" placeholder="ex : 123456789012345678"></div>
+        <div><label class="f" for="tNom">Nom (RP)</label><input type="text" id="tNom" required maxlength="40"></div>
+        <div><label class="f" for="tPoste">Poste</label><select id="tPoste"><option value="gerant">Gérant</option><option value="cogerant">Co-gérant</option><option value="formateur" selected>Formateur</option><option value="encadrant">Encadrant</option></select></div>
+        <div><label class="f" for="tRbx">Roblox (facultatif)</label><input type="text" id="tRbx" maxlength="40"></div>
+        <div class="row"><button class="btn dark" type="submit">Ajouter</button></div>
+      </form>
+      <p class="msg" id="teamMsg"></p>
+      <div class="card mt"><div class="scroll"><table class="tbl stack" id="mTable"></table></div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- CONNEXION -->
+<section class="view" id="v-connexion">
+  <div class="hero band slim"><div class="wrap">
+    <h1>Espace équipe : avant de te connecter</h1>
+    <p class="lead">Cet espace est réservé à l'équipe de l'académie (gérants, formateurs, encadrants). Les candidats n'ont pas besoin de se connecter. Prends une minute pour lire ce que fait la connexion Discord.</p>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <div class="priv-grid">
+      <article class="pv"><span class="pv-n">1</span><h3>Pourquoi Discord ?</h3><p>Discord sert uniquement à vérifier qui tu es. Tu n'as aucun compte ni mot de passe à créer sur ce site, et ton mot de passe Discord ne passe jamais par ici : tu le tapes sur le site officiel de Discord.</p></article>
+      <article class="pv"><span class="pv-n">2</span><h3>Ce que Discord nous transmet</h3><p>Ton <b>identifiant Discord</b>, ton <b>pseudo</b>, ton <b>avatar</b> et l'<b>adresse e-mail</b> de ton compte (le système de connexion la demande obligatoirement). Rien d'autre.</p></article>
+      <article class="pv"><span class="pv-n">3</span><h3>Ce qu'on en fait</h3><p>Ton identifiant sert à savoir si tu fais partie de l'équipe et à quel poste. Ton e-mail n'est <b>jamais affiché, jamais utilisé et jamais partagé</b>. Ton ID Discord n'est visible que par les gérants.</p></article>
+      <article class="pv"><span class="pv-n">4</span><h3>Ce qu'on ne voit jamais</h3><p>Ton mot de passe, tes messages, tes serveurs, tes amis. Le site ne peut <b>rien publier, rien envoyer et rien faire à ta place</b> sur Discord.</p></article>
+      <article class="pv"><span class="pv-n">5</span><h3>Pas de pub, pas de traçage</h3><p>Aucune publicité, aucun traceur, aucune revente. Le site garde seulement ta session de connexion dans ton navigateur pour que tu restes connecté.</p></article>
+      <article class="pv"><span class="pv-n">6</span><h3>Tu gardes le contrôle</h3><p>Tu peux retirer l'accès quand tu veux : Discord &gt; Paramètres utilisateur &gt; <b>Applications autorisées</b> &gt; Retirer l'autorisation. Le bouton « Déconnexion » te déconnecte aussi du site.</p></article>
+    </div>
+    <div class="card pad login-box">
+      <label class="chk"><input type="checkbox" id="okPriv"> J'ai lu et compris comment mes informations sont utilisées.</label>
+      <button class="btn discord" type="button" id="discordBtn" disabled><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18a19.7 19.7 0 0 0 6 3l1.3-2.1-2-1 .5-.4a14 14 0 0 0 12.2 0l.5.4-2 1 1.3 2.1a19.6 19.6 0 0 0 6-3c.5-5.1-.8-9.6-3.6-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.5 8 10.5s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>Se connecter avec Discord</button>
+      <p class="msg" id="authMsg"></p>
+    </div>
+  </div></div>
+</section>
+
+<!-- NON AUTORISÉ -->
+<section class="view" id="v-attente">
+  <div class="band"><div class="wrap narrow"><div class="card pad">
+    <h2>Accès réservé à l'équipe</h2>
+    <p>Tu es bien connecté avec Discord, mais ton compte ne fait pas partie de l'équipe de l'académie.</p>
+    <p>Si tu es formateur ou encadrant, envoie ton <b>ID Discord</b> à un gérant pour qu'il t'ajoute :</p>
+    <div class="idbox"><code id="myId">…</code><button class="btn sm" type="button" id="copyId">Copier</button></div>
+    <div class="row mt"><button class="btn ghost" type="button" id="logout2">Se déconnecter</button></div>
+  </div></div></div>
+</section>
+
+<!-- CANDIDATS -->
+<section class="view" id="v-candidats">
+  <div class="statsbar"><div class="wrap stats" id="stats"></div></div>
+  <div class="wrap app">
+    <aside>
+      <div class="card pad">
+        <h2 class="h-sm">Ajouter un candidat</h2>
+        <form id="addForm">
+          <label class="f" for="nNom">Pseudo Roblox</label><input type="text" id="nNom" maxlength="40" required autocomplete="off">
+          <label class="f" for="nDisc">Discord (facultatif)</label><input type="text" id="nDisc" maxlength="40" autocomplete="off">
+          <div class="row mt"><button class="btn dark" type="submit" id="addBtn">Ajouter</button></div>
+        </form>
+      </div>
+      <div class="mt">
+        <input type="search" id="q" placeholder="Rechercher un candidat" aria-label="Rechercher un candidat">
+        <div class="chips" id="chips"></div>
+        <div class="list" id="list"><div class="empty">Chargement…</div></div>
+      </div>
+    </aside>
+    <div class="card detail" id="detail"><div class="empty">Sélectionne un candidat dans la liste pour le noter, ou ajoutes-en un.</div></div>
+  </div>
+</section>
+
+<!-- HISTORIQUE -->
+<section class="view" id="v-historique">
+  <div class="band"><div class="wrap">
+    <h2>Historique</h2>
+    <p class="sub">Toutes les décisions prises à l'académie, de la plus récente à la plus ancienne.</p>
+    <div class="row mb"><input type="search" id="hq" placeholder="Filtrer par candidat ou formateur" aria-label="Filtrer l'historique" style="max-width:360px"></div>
+    <div class="card"><ul class="log" id="log"><li class="empty">Chargement…</li></ul></div>
+  </div></div>
+</section>
+
+<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mT">
+  <h3 id="mT"></h3><p id="mP"></p><div id="mX"></div>
+  <div class="row mt"><button class="btn" id="mNo" type="button">Annuler</button><button class="btn red" id="mYes" type="button">Confirmer</button></div>
+</div></div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

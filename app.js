@@ -12,7 +12,7 @@ const PH = [
 const POSTES = [["gerant","Gérant","Gérant de l'académie"],["cogerant","Co-gérant","Co-gérants"],["formateur","Formateur","Formateurs"],["encadrant","Encadrant","Encadrants"]];
 const posteLabel = k => (POSTES.find(p => p[0] === k) || ["", k])[1];
 const FILTRES = [["tous","Tous"],["cours","En cours"],["ok","Titularisés"],["bad","Éliminés / exclus"]];
-const PRIV = ["programme","candidats","historique"];
+const PRIV = ["programme","candidats","noire","historique"];
 const DEF_COND = ["Avoir un compte Roblox de plus de 100 jours", "Être sérieux, respectueux et disponible pour les sessions", "Connaître les bases du RP Fondation SCP", "Accepter le règlement de l'académie"];
 
 /* ---------- Outils ---------- */
@@ -41,7 +41,7 @@ if (!sb) banner("Le site n'est pas encore relié à Supabase : remplis le fichie
 
 /* ---------- État ---------- */
 let me = null, myId = "", prof = null;           // prof = { nom, poste, admin }
-let C = [], N = {}, J = [], M = [], E = [], A = [], R = null;
+let C = [], N = {}, J = [], M = [], E = [], A = [], R = null, K = [];   // K = notes internes
 let sel = null, filt = "tous", drafts = {}, lastSig = "";
 const isF = () => !!prof;
 const isSA = () => !!prof?.admin;                                   // admin du site
@@ -94,7 +94,7 @@ async function setUser(u) {
   }
   $("myId").textContent = myId || "introuvable";
   renderWho(); renderRecru(); renderAnn();
-  if (isF()) await loadPrivate(); else { C = []; N = {}; J = []; M = []; sel = null; }
+  if (isF()) await loadPrivate(); else { C = []; N = {}; J = []; M = []; K = []; sel = null; }
   renderTeam(); renderCand(); route();
 }
 function renderWho() {
@@ -115,9 +115,10 @@ const loaders = {
   membres:   async () => { if (isF()) { const { data, error } = await sb.from("membres").select("*"); if (!error) M = data; } await loaders.equipe(); },
   equipe:    async () => { const { data, error } = await sb.from("equipe_publique").select("*"); if (!error) E = data; else $("team").innerHTML = `<div class="empty">Impossible de charger l'équipe.</div>`; renderTeam(); },
   site:      async () => { const { data } = await sb.from("site").select("*").eq("id", "recrutement").maybeSingle(); R = data?.data || {}; renderRecru(); },
+  commentaires: async () => { const { data, error } = await sb.from("commentaires").select("*").order("at", { ascending:true }); if (!error) K = data; renderComs(); },
   annonces:  async () => { const { data, error } = await sb.from("annonces").select("*").order("at", { ascending:false }).limit(20); if (!error) A = data; renderAnn(); }
 };
-async function loadPrivate() { await Promise.all([loaders.candidats(), loaders.notes(), loaders.journal(), loaders.membres()]); }
+async function loadPrivate() { await Promise.all([loaders.candidats(), loaders.notes(), loaders.journal(), loaders.membres(), loaders.commentaires()]); }
 const pending = {};
 function refetch(t) { if (!loaders[t]) return; clearTimeout(pending[t]); pending[t] = setTimeout(() => loaders[t](), 150); }
 
@@ -136,7 +137,7 @@ function recState() {
 function recCard(big) {
   if (R == null) return `<span class="rstate">Chargement…</span>`;
   const r = R, st = recState(), link = r.lien && /^https:\/\//.test(r.lien) ? r.lien : "";
-  const dates = (r.debut || r.fin) ? `<dl class="rdates">${r.debut ? `<dt>Début</dt><dd>${esc(fDate(r.debut))}</dd>` : ""}${r.fin ? `<dt>Fin</dt><dd>${esc(fDate(r.fin))}</dd>` : ""}${r.places ? `<dt>Places</dt><dd>${esc(r.places)}</dd>` : ""}</dl>` : "";
+  const dates = (r.debut || r.fin || r.places) ? `<p class="rdates">${r.debut ? `<span><i>Début</i>${esc(fDate(r.debut))}</span>` : ""}${r.fin ? `<span><i>Fin</i>${esc(fDate(r.fin))}</span>` : ""}${r.places ? `<span><i>Places</i>${esc(r.places)}</span>` : ""}</p>` : "";
   let left = "";
   if (st.k === "open" && r.fin) { const h = Math.max(0, Math.round((Date.parse(r.fin) - Date.now()) / 36e5)); left = `<span class="count">${h >= 48 ? "Encore " + Math.round(h / 24) + " jours" : "Encore " + h + " h"}</span>`; }
   const msg = r.message ? `<p>${esc(r.message)}</p>` : `<p>${st.k === "open" ? "Les candidatures sont ouvertes. Remplis le formulaire pour tenter ta chance." : st.k === "soon" ? "Les candidatures ouvriront bientôt. Reste attentif aux annonces." : "Aucun recrutement en cours. Les prochaines dates seront annoncées ici et sur le Discord."}</p>`;
@@ -246,7 +247,7 @@ function canOk(p, d) { const t = total(p, d); if (t == null) return false; if (p
 const needTxt = (p, t) => p.min ? (t == null ? `Minimum requis : ${p.min}/20` : t >= p.min ? `Seuil atteint (${p.min}/20)` : `Sous le seuil de ${p.min}/20`) : "Décision du formateur";
 
 /* ---------- Barème : rendu ---------- */
-function renderCand() { if (!isF()) return; renderStats(); renderList(); renderDetail(); }
+function renderCand() { if (!isF()) return; renderStats(); renderList(); renderDetail(); renderNoire(); }
 function renderStats() {
   const g = { cours:0, ok:0, bad:0 }; C.forEach(c => g[status(c).g]++);
   $("stats").innerHTML = `<div class="stat"><b>${C.length}</b><span>Candidats</span></div><div class="stat"><b>${g.cours}</b><span>En cours</span></div><div class="stat g"><b>${g.ok}</b><span>Titularisés</span></div><div class="stat r"><b>${g.bad}</b><span>Éliminés / exclus</span></div>`;
@@ -292,8 +293,21 @@ function renderDetail(force) {
   if (!c) { $("detail").innerHTML = `<div class="empty">Sélectionne un candidat dans la liste pour le noter, ou ajoutes-en un.</div>`; return; }
   const s = status(c);
   $("detail").innerHTML = `<div class="dh"><div><h2>${esc(c.nom)}</h2><div class="meta">${c.discord ? "Discord : " + esc(c.discord) + " · " : ""}Ajouté le ${esc(fmt(c.created_at))}${c.par_nom ? " par " + esc(c.par_nom) : ""}${c.exclu ? `<br><b>${c.exclu.type === "blacklist" ? "Blacklisté" : "Exclu"}</b> : ${esc(c.exclu.motif)} (${esc(c.exclu.par_nom || "")})` : ""}</div></div>
-    <div class="row"><span class="tag ${s.k}">${esc(s.l)}</span>${c.exclu ? (isA() ? `<button class="btn ghost" type="button" id="unex">Lever l'exclusion</button>` : "") : `<button class="btn" type="button" id="ex">Exclure</button>`}${isA() ? `<button class="btn ghost" type="button" id="del">Supprimer</button>` : ""}</div></div>
-    ${PH.map(p => phaseHTML(c, p, s)).join("")}`;
+    <div class="row"><span class="tag ${s.k}">${esc(s.l)}</span>${c.exclu ? (isA() ? `<button class="btn ghost" type="button" id="unex">Lever l'exclusion</button>` : "") : `<button class="btn" type="button" id="ex">Exclure</button>`}${s.g === "ok" ? `<button class="btn ok" type="button" id="cert">Certificat</button>` : ""}${isA() ? `<button class="btn ghost" type="button" id="del">Supprimer</button>` : ""}</div></div>
+    ${PH.map(p => phaseHTML(c, p, s)).join("")}
+    <div class="coms"><h3>Notes internes</h3><p class="note" style="margin-top:0">Visibles uniquement par l'équipe. Ex : « retard à la phase 1 », « très bon en CQB ».</p>
+      <div id="coms"></div>
+      <form class="comform" id="comForm"><textarea id="comTxt" maxlength="800" placeholder="Ajouter une note…" aria-label="Nouvelle note interne"></textarea><button class="btn p" type="submit">Ajouter</button></form>
+    </div>`;
+  renderComs();
+}
+
+/* ---------- Notes internes ---------- */
+function renderComs() {
+  const box = $("coms"); if (!box || !sel) return;
+  const L = K.filter(k => k.cand === sel);
+  box.innerHTML = L.length ? L.map(k => `<div class="com">${avatarHTML(E.find(m => m.nom === k.par_nom)?.avatar, k.par_nom, "who-av")}<div><b>${esc(k.par_nom)}</b><time>${esc(fmt(k.at))}</time></div>${k.par === myId || isA() ? `<button class="btn ghost" type="button" data-delcom="${esc(k.id)}">Supprimer</button>` : ""}<p>${esc(k.texte)}</p></div>`).join("")
+    : `<div class="empty">Aucune note pour l'instant.</div>`;
 }
 function refreshActions() {
   const c = C.find(x => x.id === sel); if (!c) return; const p = PH[status(c).cur - 1]; if (!p) return;
@@ -306,6 +320,8 @@ function refreshActions() {
 /* ---------- Barème : actions ---------- */
 $("addForm").onsubmit = async e => { e.preventDefault(); if (!isF()) return;
   const nom = $("nNom").value.trim(), discord = $("nDisc").value.trim(); if (!nom) return;
+  const bl = findBlack(nom, discord);
+  if (bl) { banner(`⚠ ${bl.nom} est sur la liste noire (${bl.exclu.motif}). Ajout refusé.`); return; }
   if (C.some(c => c.nom.toLowerCase() === nom.toLowerCase())) { banner("Un candidat porte déjà ce pseudo."); return; }
   $("addBtn").disabled = true;
   const { data, error } = await sb.from("candidats").insert({ nom, discord, par: myId, par_nom: prof.nom }).select().single();
@@ -333,6 +349,9 @@ $("detail").addEventListener("click", e => {
         log(dec === "valide" ? (p.n === 5 ? "a titularisé le candidat (phase 5 validée)" : `a validé la phase ${p.n}`) : `a mis en échec la phase ${p.n}`, c); }, "", lab);
     return;
   }
+  const dc = e.target.closest("[data-delcom]");
+  if (dc) { ask("Supprimer cette note ?", "Elle sera retirée définitivement.", async () => { const { error } = await sb.from("commentaires").delete().eq("id", dc.dataset.delcom); if (error) throw error; loaders.commentaires(); }, "", "Supprimer"); return; }
+  if (e.target.id === "cert") { openCert(c); return; }
   const u = e.target.closest("[data-undo]");
   if (u && isA()) { const n = +u.dataset.undo;
     ask(`Annuler la phase ${n} ?`, "La décision sera effacée et la phase pourra être notée à nouveau. À utiliser seulement en cas d'erreur.", async () => {
@@ -352,8 +371,107 @@ $("detail").addEventListener("click", e => {
       const { error } = await sb.from("candidats").delete().eq("id", c.id); if (error) throw error;
       log("a supprimé le candidat", c); sel = null; await Promise.all([loaders.candidats(), loaders.notes()]); renderDetail(true); }, "", "Supprimer"); }
 });
+$("detail").addEventListener("submit", async e => {
+  if (e.target.id !== "comForm") return; e.preventDefault();
+  const c = C.find(x => x.id === sel), t = $("comTxt").value.trim(); if (!c || !t) return;
+  const { error } = await sb.from("commentaires").insert({ cand: c.id, texte: t, par: myId, par_nom: prof.nom });
+  if (error) { banner("Note impossible à enregistrer."); return; }
+  $("comTxt").value = ""; loaders.commentaires();
+});
 $("detail").addEventListener("input", e => { const k = e.target.dataset.k; if (!k) return; const c = C.find(x => x.id === sel); if (!c) return;
   const d = dr(c.id, status(c).cur); d[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; refreshActions(); });
+
+/* ---------- Liste noire ---------- */
+const norm = s => String(s || "").trim().toLowerCase().replace(/^@/, "");
+const blackList = () => C.filter(c => c.exclu?.type === "blacklist");
+function findBlack(nom, discord) {
+  const n = norm(nom), d = norm(discord);
+  return blackList().find(c => (n && norm(c.nom) === n) || (d && norm(c.discord) === d));
+}
+function renderNoire() {
+  if (!isF()) return;
+  const q = norm($("blq").value);
+  const all = blackList().sort((a, b) => ts(b.exclu.at) - ts(a.exclu.at));
+  const L = all.filter(c => !q || norm(c.nom).includes(q) || norm(c.discord).includes(q));
+  $("blHint").textContent = q ? (L.length ? `${L.length} résultat(s) sur la liste noire.` : "✓ Ce pseudo n'est pas sur la liste noire.") : `${all.length} personne(s) sur la liste noire.`;
+  $("blTable").innerHTML = L.length ? `<thead><tr><th>Pseudo Roblox</th><th>Discord</th><th>Motif</th><th>Par</th><th>Date</th>${isA() ? "<th></th>" : ""}</tr></thead><tbody>${L.map(c => `<tr>
+    <td><b>${esc(c.nom)}</b></td><td>${esc(c.discord)}</td><td>${esc(c.exclu.motif)}</td><td>${esc(c.exclu.par_nom || "")}</td><td>${esc(fmt(c.exclu.at))}</td>
+    ${isA() ? `<td><button class="btn ghost sm" type="button" data-unbl="${esc(c.id)}">Retirer</button></td>` : ""}</tr>`).join("")}</tbody>`
+    : `<tbody><tr><td class="empty">${all.length ? "Personne ne correspond." : "La liste noire est vide."}</td></tr></tbody>`;
+}
+$("blq").oninput = renderNoire;
+$("blForm").onsubmit = async e => { e.preventDefault(); if (!isF()) return;
+  const nom = $("blNom").value.trim(), discord = $("blDisc").value.trim(), motif = $("blMotif").value.trim(); if (!nom || !motif) return;
+  const exclu = { type: "blacklist", motif, par: myId, par_nom: prof.nom, at: new Date().toISOString() };
+  const ex = C.find(c => norm(c.nom) === norm(nom));
+  const { error } = ex ? await sb.from("candidats").update({ exclu, discord: ex.discord || discord }).eq("id", ex.id)
+                       : await sb.from("candidats").insert({ nom, discord, par: myId, par_nom: prof.nom, exclu });
+  if (error) { banner("Ajout à la liste noire impossible."); return; }
+  ["blNom","blDisc","blMotif"].forEach(i => $(i).value = ""); banner("");
+  log(`a ajouté ${nom} à la liste noire (${motif})`); loaders.candidats();
+};
+$("blTable").addEventListener("click", e => { const b = e.target.closest("[data-unbl]"); if (!b || !isA()) return;
+  const c = C.find(x => x.id === b.dataset.unbl);
+  ask(`Retirer ${c?.nom} de la liste noire ?`, "La personne pourra de nouveau être ajoutée comme candidat.", async () => {
+    const { error } = await sb.from("candidats").update({ exclu: null }).eq("id", b.dataset.unbl); if (error) throw error;
+    log(`a retiré ${c?.nom} de la liste noire`); await loaders.candidats(); }, "", "Retirer"); });
+
+/* ---------- Certificat de titularisation ---------- */
+let certBlob = null, certName = "";
+const logoImg = new Image(); logoImg.src = "logo.jpg";
+async function openCert(c) {
+  const n5 = N[c.id + "_p5"]; if (!n5) return;
+  $("certMsg").textContent = ""; $("certOv").classList.add("on");
+  try { await Promise.all([document.fonts.load('500 120px "Fraunces"'), document.fonts.load('italic 500 40px "Fraunces"'), document.fonts.load('600 26px "Hanken Grotesk"')]); } catch {}
+  if (!logoImg.complete) await new Promise(r => { logoImg.onload = logoImg.onerror = r; });
+  const cv = $("certCv"), x = cv.getContext("2d"), W = cv.width, H = cv.height;
+  // fond
+  const g = x.createRadialGradient(W * .5, H * .2, 50, W * .5, H * .5, W * .75);
+  g.addColorStop(0, "#173025"); g.addColorStop(1, "#0b1510");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // cadre
+  x.strokeStyle = "rgba(166,227,189,.55)"; x.lineWidth = 2; x.strokeRect(40, 40, W - 80, H - 80);
+  x.strokeStyle = "rgba(166,227,189,.2)"; x.lineWidth = 1; x.strokeRect(56, 56, W - 112, H - 112);
+  // emblème
+  const R = 92, cx = W / 2, cy = 190;
+  x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip();
+  if (logoImg.naturalWidth) x.drawImage(logoImg, cx - R, cy - R, R * 2, R * 2); x.restore();
+  x.beginPath(); x.arc(cx, cy, R + 8, 0, Math.PI * 2); x.strokeStyle = "rgba(255,255,255,.25)"; x.lineWidth = 2; x.stroke();
+  x.textAlign = "center"; x.textBaseline = "alphabetic";
+  x.fillStyle = "#a6e3bd"; x.font = '600 22px "Hanken Grotesk", sans-serif';
+  x.fillText("A C A D É M I E   O M É G A - 1   ·   F O N D A T I O N   S C P", cx, 340);
+  x.fillStyle = "#eef3ef"; x.font = '500 64px "Fraunces", Georgia, serif';
+  x.fillText("Certificat de titularisation", cx, 420);
+  x.fillStyle = "#9db3a5"; x.font = 'italic 500 30px "Fraunces", Georgia, serif';
+  x.fillText("décerné à", cx, 490);
+  // nom (taille adaptée à la longueur)
+  let fs = 120; x.font = `500 ${fs}px "Fraunces", Georgia, serif`;
+  while (x.measureText(c.nom).width > W - 260 && fs > 50) { fs -= 6; x.font = `500 ${fs}px "Fraunces", Georgia, serif`; }
+  x.fillStyle = "#ffffff"; x.fillText(c.nom, cx, 610);
+  x.fillStyle = "rgba(166,227,189,.6)"; x.fillRect(cx - 120, 645, 240, 2);
+  x.fillStyle = "#c9d6ce"; x.font = '400 28px "Hanken Grotesk", sans-serif';
+  x.fillText("pour avoir validé l'ensemble de la formation de l'Académie", cx, 710);
+  x.fillText("et intégré la Force d'Intervention Mobile Oméga-1.", cx, 750);
+  // bas : date, évaluateur, délivré par
+  const d = new Date(n5.at).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" });
+  const cols = [["Date", d], ["Évalué par", n5.par_nom || "—"], ["Délivré par", prof?.nom || "—"]];
+  cols.forEach(([k, v], i) => { const px = W * (i + 1) / 4;
+    x.fillStyle = "#6f8a7a"; x.font = '600 20px "Hanken Grotesk", sans-serif'; x.fillText(k.toUpperCase(), px, 850);
+    x.fillStyle = "#eef3ef"; x.font = '500 30px "Fraunces", Georgia, serif'; x.fillText(v, px, 892); });
+  x.fillStyle = "#6f8a7a"; x.font = 'italic 500 22px "Fraunces", Georgia, serif';
+  x.fillText("Sécuriser. Contenir. Protéger.", cx, 940);
+  x.textAlign = "right"; x.font = '500 16px "Hanken Grotesk", sans-serif';
+  x.fillText("N° OM1-" + c.id.slice(0, 8).toUpperCase(), W - 80, H - 72);
+  certName = "certificat-" + c.nom.replace(/[^a-z0-9_-]+/gi, "_") + ".png";
+  certBlob = await new Promise(r => cv.toBlob(r, "image/png"));
+}
+$("certDl").onclick = () => { if (!certBlob) return; const u = URL.createObjectURL(certBlob), a = document.createElement("a");
+  a.href = u; a.download = certName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); };
+$("certCp").onclick = async () => { if (!certBlob) return;
+  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": certBlob })]); $("certMsg").textContent = "Copié ! Colle-le sur Discord avec Ctrl + V."; }
+  catch { $("certMsg").textContent = "Copie impossible sur ce navigateur : utilise Télécharger."; } };
+$("certClose").onclick = () => $("certOv").classList.remove("on");
+$("certOv").onclick = e => { if (e.target.id === "certOv") $("certOv").classList.remove("on"); };
 
 /* ---------- Historique ---------- */
 function renderLog() {
@@ -369,7 +487,7 @@ function ask(t, p, cb, extra, label) { $("mT").textContent = t; $("mP").textCont
 function closeM() { $("ov").classList.remove("on"); mCb = null; }
 $("mNo").onclick = closeM;
 $("ov").onclick = e => { if (e.target.id === "ov") closeM(); };
-addEventListener("keydown", e => { if (e.key === "Escape") closeM(); });
+addEventListener("keydown", e => { if (e.key === "Escape") { closeM(); $("certOv").classList.remove("on"); } });
 $("mYes").onclick = async () => { const cb = mCb; $("mYes").disabled = true;
   try { if (cb) await cb(); } catch { banner("L'action a échoué. Vérifie tes droits et ta connexion."); }
   $("mYes").disabled = false; closeM(); };

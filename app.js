@@ -12,7 +12,7 @@ const PH = [
 const POSTES = [["gerant","Gérant","Gérant de l'académie"],["cogerant","Co-gérant","Co-gérants"],["formateur","Formateur","Formateurs"],["encadrant","Encadrant","Encadrants"]];
 const posteLabel = k => (POSTES.find(p => p[0] === k) || ["", k])[1];
 const FILTRES = [["tous","Tous"],["cours","En cours"],["ok","Titularisés"],["bad","Éliminés / exclus"]];
-const PRIV = ["candidats","historique"];
+const PRIV = ["programme","candidats","historique"];
 const DEF_COND = ["Avoir un compte Roblox de plus de 100 jours", "Être sérieux, respectueux et disponible pour les sessions", "Connaître les bases du RP Fondation SCP", "Accepter le règlement de l'académie"];
 
 /* ---------- Outils ---------- */
@@ -23,6 +23,16 @@ const fmt = t => t ? new Date(t).toLocaleString("fr-BE", { day:"2-digit", month:
 const fDate = s => s ? new Date(s).toLocaleString("fr-BE", { weekday:"long", day:"numeric", month:"long", hour:"2-digit", minute:"2-digit" }) : "";
 const banner = t => { $("banner").hidden = !t; $("bannerTxt").textContent = t || ""; };
 const initial = s => (String(s || "?").trim()[0] || "?").toUpperCase();
+const okAvatar = u => typeof u === "string" && /^https:\/\/cdn\.discordapp\.com\/[A-Za-z0-9_./-]+$/.test(u);
+// Photo Discord si on l'a, sinon l'initiale du nom
+const avatarHTML = (url, nom, cls = "av") => okAvatar(url)
+  ? `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" data-ini="${esc(initial(nom))}">`
+  : `<span class="${cls}">${esc(initial(nom))}</span>`;
+
+// Si une photo Discord ne charge pas, on remet l'initiale
+document.addEventListener("error", e => { const im = e.target;
+  if (im.tagName === "IMG" && im.dataset.ini != null) { const sp = document.createElement("span"); sp.className = im.className; sp.textContent = im.dataset.ini; im.replaceWith(sp); }
+}, true);
 
 /* ---------- Supabase ---------- */
 const configured = !String(SUPABASE_URL).includes("COLLE_ICI");
@@ -42,7 +52,6 @@ const canGiveGerant = () => isSA() || prof?.poste === "gerant";
 /* ---------- Navigation ---------- */
 function route() {
   let r = location.hash.slice(1) || "accueil";
-  if (r === "programme") { show("accueil"); setTimeout(() => $("programme").scrollIntoView(), 0); return; }
   if (!["accueil","recrutement","academie","connexion","attente",...PRIV].includes(r)) r = "accueil";
   if (PRIV.includes(r) && !isF()) r = me ? "attente" : "connexion";
   if (r === "connexion" && me) r = isF() ? "candidats" : "attente";
@@ -78,6 +87,9 @@ async function setUser(u) {
     if (poste) {
       const { data } = await sb.from("membres").select("nom,poste,admin").eq("discord_id", myId).maybeSingle();
       prof = data || { nom: me.user_metadata?.full_name || "Membre", poste, admin: false };
+      // Met à jour sa photo Discord dans l'équipe (si elle a changé)
+      const url = me.user_metadata?.avatar_url || me.user_metadata?.picture || "";
+      if (okAvatar(url)) sb.rpc("sync_avatar", { p_url: url }).then(() => loaders.equipe());
     }
   }
   $("myId").textContent = myId || "introuvable";
@@ -90,7 +102,8 @@ function renderWho() {
   $("rAdmin").hidden = !isA(); $("annForm").hidden = !isA(); $("teamAdmin").hidden = !isA();
   if (!me) { $("who").innerHTML = `<a class="btn sm light" href="#connexion">Espace équipe</a>`; return; }
   const name = prof?.nom || me.user_metadata?.full_name || me.user_metadata?.name || "Connecté";
-  $("who").innerHTML = `<span>${esc(name)}${prof ? " · " + esc(posteLabel(prof.poste)) + (prof.admin ? " · Admin du site" : "") : ""}</span><button class="btn sm light" type="button" id="logout">Déconnexion</button>`;
+  const myAv = me.user_metadata?.avatar_url || "";
+  $("who").innerHTML = `${avatarHTML(myAv, name, "who-av")}<span>${esc(name)}${prof ? " · " + esc(posteLabel(prof.poste)) + (prof.admin ? " · Admin du site" : "") : ""}</span><button class="btn sm light" type="button" id="logout">Déconnexion</button>`;
   $("logout").onclick = logout;
 }
 
@@ -174,14 +187,14 @@ function renderTeam() {
   $("team").innerHTML = POSTES.map(([k, , plural]) => {
     const L = E.filter(m => m.poste === k).sort((a, b) => ts(a.created_at) - ts(b.created_at));
     const top = k === "gerant" || k === "cogerant";
-    const cards = L.length ? L.map(m => `<div class="member ${top ? "top" : ""}"><span class="av">${esc(initial(m.nom))}</span><div><b>${esc(m.nom)}</b>${m.roblox ? `<span>Roblox : ${esc(m.roblox)}</span>` : ""}</div></div>`).join("") : `<div class="empty">Aucun membre pour l'instant.</div>`;
+    const cards = L.length ? L.map(m => `<div class="member ${top ? "top" : ""}">${avatarHTML(m.avatar, m.nom)}<div><b>${esc(m.nom)}</b>${m.roblox ? `<span>Roblox : ${esc(m.roblox)}</span>` : ""}</div></div>`).join("") : `<div class="empty">Aucun membre pour l'instant.</div>`;
     return `<div class="tgroup"><h3>${esc(plural)} <small>${L.length}</small></h3><div class="tgrid ${top ? "lead2" : ""}">${cards}</div></div>`;
   }).join("");
   if (!isA()) return;
   const order = p => POSTES.findIndex(x => x[0] === p);
   const L = [...M].sort((a, b) => order(a.poste) - order(b.poste) || a.nom.localeCompare(b.nom));
   $("mTable").innerHTML = `<thead><tr><th>Nom</th><th>ID Discord</th><th>Poste</th><th>Roblox</th><th>Admin du site</th><th></th></tr></thead><tbody>${L.map(m => `<tr>
-    <td><b>${esc(m.nom)}</b>${m.discord_id === myId ? " <small>(toi)</small>" : ""}</td><td><code>${esc(m.discord_id)}</code></td>
+    <td><span class="mrow">${avatarHTML(m.avatar, m.nom, "av sm")}<b>${esc(m.nom)}</b>${m.discord_id === myId ? " <small>(toi)</small>" : ""}</span></td><td><code>${esc(m.discord_id)}</code></td>
     <td>${canTouch(m) && m.discord_id !== myId ? `<select data-poste="${esc(m.discord_id)}" aria-label="Poste de ${esc(m.nom)}">${POSTES.filter(p => p[0] !== "gerant" || canGiveGerant()).map(([k, l]) => `<option value="${k}" ${m.poste === k ? "selected" : ""}>${l}</option>`).join("")}</select>` : esc(posteLabel(m.poste))}</td>
     <td>${esc(m.roblox)}</td>
     <td>${isSA() && m.discord_id !== myId ? `<label class="chk"><input type="checkbox" data-adm="${esc(m.discord_id)}" ${m.admin ? "checked" : ""}> Admin</label>` : (m.admin ? "Oui" : "")}</td>

@@ -7,15 +7,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="favicon.png">
 </head>
 <body>
 <header class="hdr">
   <div class="hdr-in">
-    <a href="#accueil" class="brand"><span class="logo">Ω</span><span><b>Académie Oméga-1</b><small>FIM Oméga-1 · Comité d'Éthique</small></span></a>
+    <a href="#accueil" class="brand"><img class="logo" src="logo.jpg" alt="" width="40" height="40"><span><b>Académie Oméga-1</b><small>FIM Oméga-1 · Fondation SCP</small></span></a>
     <nav id="nav">
       <a href="#accueil" data-r="accueil">Accueil</a>
       <a href="#recrutement" data-r="recrutement">Recrutement</a>
       <a href="#academie" data-r="academie">L'équipe</a>
+      <a href="#programme" data-r="programme" class="priv">Programme</a>
       <a href="#candidats" data-r="candidats" class="priv">Candidats</a>
       <a href="#historique" data-r="historique" class="priv">Historique</a>
     </nav>
@@ -30,9 +32,10 @@
   <div class="hero band">
     <div class="wrap hero-in">
       <div>
+        <img class="hero-logo" src="logo.jpg" alt="Emblème de l'Académie Oméga-1" width="132" height="132">
         <h1>Bienvenue à l'Académie Oméga-1</h1>
-        <p class="lead">L'Académie forme et sélectionne les futurs agents de la FIM Oméga-1, bras armé du Comité d'Éthique de la Fondation SCP. Ici, tu trouveras les dates de recrutement, le programme de formation et l'équipe qui t'encadrera.</p>
-        <div class="row"><a class="btn red" href="#recrutement">Recrutement</a><a class="btn light" href="#programme">Le programme</a></div>
+        <p class="lead">L'Académie forme et sélectionne les futurs agents de la FIM Oméga-1, bras armé du Comité d'Éthique de la Fondation SCP. Ici, tu trouveras les dates de recrutement, les annonces et l'équipe qui t'encadrera.</p>
+        <div class="row"><a class="btn red" href="#recrutement">Recrutement</a><a class="btn light" href="#academie">L'équipe</a></div>
       </div>
       <div class="rcard" id="rHero"><span class="rstate">Chargement…</span></div>
     </div>
@@ -49,30 +52,11 @@
       </form>
     </div>
   </div>
-  <div class="band alt" id="programme">
-    <div class="wrap">
-      <h2>Programme de formation</h2>
-      <ol class="track" aria-label="Les 5 phases">
-        <li><b>1</b><span>Formation tactique</span></li>
-        <li><b>2</b><span>Questionnaire</span></li>
-        <li><b>3</b><span>Protection rapprochée</span></li>
-        <li><b>4</b><span>Aptitude terrain</span></li>
-        <li><b>5</b><span>Test final</span></li>
-      </ol>
-      <div class="phases-grid">
-        <article class="pcard"><span class="num">Phase 1</span><h3>Formation tactique</h3><p>Les bases du terrain.</p><ul><li><b>Tir :</b> viser juste, recharger, tirer en se déplaçant</li><li><b>CQB :</b> entrer dans un bâtiment et sécuriser les pièces en équipe</li><li><b>Faces :</b> garde-à-vous, repos, demi-tour, salut, formations</li><li><b>Sécurité :</b> aucun tir allié, arme baissée en zone sûre</li></ul><p class="val">Validation : évaluation pratique par le formateur</p></article>
-        <article class="pcard"><span class="num">Phase 2</span><h3>Questionnaire</h3><p>Connaître l'unité et ses règles.</p><ul><li>Rôle et missions de la FIM Oméga-1</li><li>Hiérarchie et grades</li><li>Code d'éthique, Code pénal, règles d'engagement</li><li>Communications radio (SITREP, indicatifs)</li></ul><p class="val">Validation : 15/20 minimum</p></article>
-        <article class="pcard"><span class="num">Phase 3</span><h3>Protection rapprochée</h3><p>Protéger une personnalité (VIP).</p><ul><li>Se placer correctement autour de la VIP</li><li>L'escorter en sécurité d'un point à un autre</li><li>Réagir à une attaque : couvrir, riposter, évacuer</li></ul><p class="val">Validation : mise en situation, la VIP doit arriver saine et sauve</p></article>
-        <article class="pcard"><span class="num">Phase 4</span><h3>Aptitude terrain</h3><p>Être capable d'aller sur le terrain.</p><ul><li>Rester calme face à la pression et aux imprévus</li><li>Bonne décision face à un civil, un blessé, une reddition ou un hostile</li><li>SITREP clair pendant l'action</li><li>Respect des ordres et de la hiérarchie</li></ul><p class="val">Validation : apte / non apte, décision du formateur</p></article>
-        <article class="pcard wide"><span class="num">Phase 5</span><h3>Test final</h3><p>Une mission complète en conditions réelles : briefing, intervention, interpellation, protection des victimes et rapport final. Notation sur la tactique, la communication, le respect de l'éthique et le comportement.</p><p class="val">Validation : 15/20 minimum et avis favorable du jury. En cas de réussite, titularisation au sein de la FIM Oméga-1.</p></article>
-      </div>
-    </div>
-  </div>
   <div class="band">
     <div class="wrap rules-in">
       <h2>Règles de l'académie</h2>
       <ol class="rules">
-        <li>Seul le formateur en charge d'une phase peut la valider.</li>
+        <li>Seul le formateur en charge d'une étape peut la valider.</li>
         <li><b>Une seule tentative est accordée.</b> En cas d'échec, le candidat refait le formulaire et recommence depuis le début au prochain recrutement.</li>
         <li>Tout manquement au Code d'éthique, au Code pénal ou à un règlement entraîne une <b>exclusion immédiate</b>.</li>
         <li>Le troll, le manque de respect et tout comportement déplacé entraînent une <b>exclusion de l'académie</b>.</li>
@@ -80,7 +64,7 @@
       </ol>
     </div>
   </div>
-  <footer class="foot"><b>SÉCURISER. CONTENIR. PROTÉGER.</b><span>Académie Oméga-1 · Fondation SCP RP</span></footer>
+  <footer class="foot"><span class="foot-l"><img src="logo.jpg" alt="" width="34" height="34"><b>SÉCURISER. CONTENIR. PROTÉGER.</b></span><span>Académie Oméga-1 · Fondation SCP RP</span></footer>
 </section>
 
 <!-- RECRUTEMENT -->
@@ -97,9 +81,9 @@
       <h2 class="h-md mt">Comment postuler</h2>
       <ol class="steps">
         <li>Remplis le formulaire de candidature pendant une période de recrutement.</li>
-        <li>Si ta candidature est retenue, tu es convoqué à la phase 1.</li>
-        <li>Valide les 5 phases de la formation, dans l'ordre.</li>
-        <li>Réussis le test final pour être titularisé au sein de la FIM Oméga-1.</li>
+        <li>Si ta candidature est retenue, tu es convoqué par l'équipe de l'académie.</li>
+        <li>Suis la formation encadrée par les formateurs et valide chaque étape.</li>
+        <li>En cas de réussite, tu es titularisé au sein de la FIM Oméga-1.</li>
       </ol>
       <p class="note">Rappel : une seule tentative est accordée. En cas d'échec, il faudra repostuler au prochain recrutement.</p>
     </div>
@@ -175,6 +159,30 @@
     <div class="idbox"><code id="myId">…</code><button class="btn sm" type="button" id="copyId">Copier</button></div>
     <div class="row mt"><button class="btn ghost" type="button" id="logout2">Se déconnecter</button></div>
   </div></div></div>
+</section>
+
+<!-- PROGRAMME (privé) -->
+<section class="view" id="v-programme">
+  <div class="band">
+    <div class="wrap">
+      <h2>Programme de formation</h2>
+      <p class="sub">Document interne : réservé à l'équipe de l'académie, à ne pas diffuser.</p>
+      <ol class="track" aria-label="Les 5 phases">
+        <li><b>1</b><span>Formation tactique</span></li>
+        <li><b>2</b><span>Questionnaire</span></li>
+        <li><b>3</b><span>Protection rapprochée</span></li>
+        <li><b>4</b><span>Aptitude terrain</span></li>
+        <li><b>5</b><span>Test final</span></li>
+      </ol>
+      <div class="phases-grid">
+        <article class="pcard"><span class="num">Phase 1</span><h3>Formation tactique</h3><p>Les bases du terrain.</p><ul><li><b>Tir :</b> viser juste, recharger, tirer en se déplaçant</li><li><b>CQB :</b> entrer dans un bâtiment et sécuriser les pièces en équipe</li><li><b>Faces :</b> garde-à-vous, repos, demi-tour, salut, formations</li><li><b>Sécurité :</b> aucun tir allié, arme baissée en zone sûre</li></ul><p class="val">Validation : évaluation pratique par le formateur</p></article>
+        <article class="pcard"><span class="num">Phase 2</span><h3>Questionnaire</h3><p>Connaître l'unité et ses règles.</p><ul><li>Rôle et missions de la FIM Oméga-1</li><li>Hiérarchie et grades</li><li>Code d'éthique, Code pénal, règles d'engagement</li><li>Communications radio (SITREP, indicatifs)</li></ul><p class="val">Validation : 15/20 minimum</p></article>
+        <article class="pcard"><span class="num">Phase 3</span><h3>Protection rapprochée</h3><p>Protéger une personnalité (VIP).</p><ul><li>Se placer correctement autour de la VIP</li><li>L'escorter en sécurité d'un point à un autre</li><li>Réagir à une attaque : couvrir, riposter, évacuer</li></ul><p class="val">Validation : mise en situation, la VIP doit arriver saine et sauve</p></article>
+        <article class="pcard"><span class="num">Phase 4</span><h3>Aptitude terrain</h3><p>Être capable d'aller sur le terrain.</p><ul><li>Rester calme face à la pression et aux imprévus</li><li>Bonne décision face à un civil, un blessé, une reddition ou un hostile</li><li>SITREP clair pendant l'action</li><li>Respect des ordres et de la hiérarchie</li></ul><p class="val">Validation : apte / non apte, décision du formateur</p></article>
+        <article class="pcard wide"><span class="num">Phase 5</span><h3>Test final</h3><p>Une mission complète en conditions réelles : briefing, intervention, interpellation, protection des victimes et rapport final. Notation sur la tactique, la communication, le respect de l'éthique et le comportement.</p><p class="val">Validation : 15/20 minimum et avis favorable du jury. En cas de réussite, titularisation au sein de la FIM Oméga-1.</p></article>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- CANDIDATS -->

@@ -249,6 +249,37 @@ input:focus,textarea:focus,select:focus{border-color:var(--mint);outline:none}
 .modal p{margin:0 0 6px;color:var(--mute)}
 #certCv{width:100%;height:auto;border-radius:12px;margin-top:12px;display:block;border:1px solid var(--line2)}
 
+/* ---------- Formulaires ---------- */
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--mint);color:#0b1510;font-size:12px;font-weight:700}
+.formsbar{border-bottom:1px solid var(--line)}
+.formsbar .wrap{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;padding-top:16px;padding-bottom:16px;color:var(--mute);font-size:15px}
+.flink{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;border-top:1px solid var(--line);text-decoration:none}
+.flink:first-child{border-top:0;padding-top:0}
+.flink b{display:block;font:500 22px/1.2 var(--serif)}
+.flink span{color:var(--mute);font-size:15px}
+.pform .q{margin-bottom:22px}
+.pform .q>label,.pform .q>.ql{display:block;font-weight:600;margin-bottom:6px}
+.pform .req{color:var(--mint)}
+.pform .hint{display:block;font-size:13px;color:var(--dim);font-weight:400;margin-top:2px}
+.pform .opts{display:flex;flex-direction:column;gap:2px}
+.pform .opts .chk{min-height:38px;font-weight:400}
+.hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.thanks{text-align:center;padding:40px 20px}
+.thanks h2{margin-bottom:10px}
+.qed{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px;background:var(--bg)}
+.qed .qrow{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:10px}
+.qed .qbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.qed .qbar .chk{min-height:36px;margin-right:auto;font-size:14px}
+.qed .qbar .btn{min-height:34px;padding:0 12px;font-size:13px}
+.rep{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:12px}
+.rep-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.rep-h b{font:500 20px/1.2 var(--serif)}
+.rep dl{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:6px 18px;margin:14px 0 0;font-size:15px}
+.rep dt{color:var(--dim)}.rep dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.rep .warn{color:var(--red);font-weight:600;font-size:14px;margin-top:10px}
+.linkbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.linkbox code{background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:8px 12px;font-size:13px;overflow-wrap:anywhere}
+
 /* ---------- Petits écrans ---------- */
 @media(max-width:940px){
   .hero-in,.split,.cols2,.app{grid-template-columns:minmax(0,1fr)}
@@ -264,6 +295,7 @@ input:focus,textarea:focus,select:focus{border-color:var(--mint);outline:none}
   .brand span{font-size:19px}
   nav{order:3;width:100%;margin:0 -6px}
   .privlist,.tform,.rform{grid-template-columns:minmax(0,1fr)}
+  .rep dl,.qed .qrow{grid-template-columns:minmax(0,1fr)}
   .crit{grid-template-columns:minmax(0,1fr)}.seg button{width:auto;flex:1;height:44px}
   .prog>li{grid-template-columns:minmax(0,1fr);gap:6px}.pn{font-size:40px}
   .log li{grid-template-columns:minmax(0,1fr)}

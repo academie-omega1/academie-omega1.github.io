@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <link rel="icon" href="favicon.png">
 </head>
 <body>
@@ -22,6 +22,7 @@
       <a href="#academie" data-r="academie">L'équipe</a>
       <span class="nav-sep priv" aria-hidden="true"></span>
       <a href="#programme" data-r="programme" class="priv">Programme</a>
+      <a href="#formulaires" data-r="formulaires" class="priv">Formulaires<span class="badge" id="repBadge" hidden></span></a>
       <a href="#candidats" data-r="candidats" class="priv">Candidats</a>
       <a href="#noire" data-r="noire" class="priv">Liste noire</a>
       <a href="#historique" data-r="historique" class="priv">Historique</a>
@@ -49,6 +50,7 @@
   </div>
 
   <div class="recbar"><div class="wrap"><div class="rcard" id="rHero"><span class="rstate">Chargement…</span></div></div></div>
+  <div class="formsbar" id="homeForms" hidden></div>
 
   <div class="sec"><div class="wrap split">
     <div>
@@ -104,13 +106,17 @@
       <p class="note">Une seule tentative est accordée. En cas d'échec, il faudra repostuler au prochain recrutement.</p>
     </div>
   </div></div>
+  <div class="sec alt" id="pubFormsSec" hidden><div class="wrap split">
+    <div><h2>Formulaires</h2><p class="sub">Les formulaires actuellement ouverts.</p></div>
+    <div id="pubForms"></div>
+  </div></div>
   <div class="sec alt" id="rAdmin" hidden><div class="wrap">
     <h2 class="h-md">Gérer le recrutement</h2>
     <form id="rForm" class="rform panel">
       <label class="chk span2"><input type="checkbox" id="rOuvert"> Recrutement ouvert</label>
       <div><label class="f" for="rDebut">Début</label><input type="datetime-local" id="rDebut"></div>
       <div><label class="f" for="rFin">Fin</label><input type="datetime-local" id="rFin"></div>
-      <div class="span2"><label class="f" for="rLien">Lien du formulaire (https://…)</label><input type="url" id="rLien" placeholder="https://"></div>
+      <div class="span2"><label class="f" for="rLien">Lien du bouton « Postuler » (un formulaire du site ou un lien externe, https://…)</label><input type="url" id="rLien" placeholder="https://"></div>
       <div><label class="f" for="rPlaces">Places disponibles (facultatif)</label><input type="number" id="rPlaces" min="0" max="999"></div>
       <div class="span2"><label class="f" for="rMsg">Message affiché</label><textarea id="rMsg" maxlength="600" placeholder="Ex : les recrutements de décembre sont ouverts, bonne chance à tous !"></textarea></div>
       <div class="span2"><label class="f" for="rCondIn">Conditions (une par ligne)</label><textarea id="rCondIn" maxlength="1200" style="min-height:120px"></textarea></div>
@@ -194,6 +200,30 @@
   </div></div>
 </section>
 
+<!-- ============ FORMULAIRE PUBLIC ============ -->
+<section class="view" id="v-form">
+  <div class="pagehead"><div class="wrap narrow">
+    <h1 id="pfTitre">Formulaire</h1>
+    <p class="lead" id="pfDesc"></p>
+  </div></div>
+  <div class="sec"><div class="wrap narrow" id="pfBody"><div class="empty">Chargement…</div></div></div>
+</section>
+
+<!-- ============ FORMULAIRES (privé) ============ -->
+<section class="view" id="v-formulaires">
+  <div class="pagehead"><div class="wrap">
+    <h1>Formulaires</h1>
+    <p class="lead">Crée des formulaires (candidature, signalement, avis…), partage leur lien et traite les réponses ici.</p>
+  </div></div>
+  <div class="sec"><div class="wrap app">
+    <aside>
+      <button class="btn p" type="button" id="fNew" hidden>Nouveau formulaire</button>
+      <div class="list mt" id="fList"><div class="empty">Chargement…</div></div>
+    </aside>
+    <div class="panel detail" id="fMain"><div class="empty">Choisis un formulaire dans la liste pour voir ses réponses.</div></div>
+  </div></div>
+</section>
+
 <!-- ============ CANDIDATS (privé) ============ -->
 <section class="view" id="v-candidats">
   <div class="statsbar"><div class="wrap stats" id="stats"></div></div>
@@ -272,6 +302,6 @@
 </div></div>
 
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ const PH = [
 const POSTES = [["gerant","Gérant","Gérant de l'académie"],["cogerant","Co-gérant","Co-gérants"],["formateur","Formateur","Formateurs"],["encadrant","Encadrant","Encadrants"]];
 const posteLabel = k => (POSTES.find(p => p[0] === k) || ["", k])[1];
 const FILTRES = [["tous","Tous"],["cours","En cours"],["ok","Titularisés"],["bad","Éliminés / exclus"]];
-const PRIV = ["programme","candidats","noire","historique"];
+const PRIV = ["programme","formulaires","candidats","noire","historique"];
 const DEF_COND = ["Avoir un compte Roblox de plus de 100 jours", "Être sérieux, respectueux et disponible pour les sessions", "Connaître les bases du RP Fondation SCP", "Accepter le règlement de l'académie"];
 
 /* ---------- Outils ---------- */
@@ -42,6 +42,7 @@ if (!sb) banner("Le site n'est pas encore relié à Supabase : remplis le fichie
 /* ---------- État ---------- */
 let me = null, myId = "", prof = null;           // prof = { nom, poste, admin }
 let C = [], N = {}, J = [], M = [], E = [], A = [], R = null, K = [];   // K = notes internes
+let Fm = [], Rp = [], fmLoaded = false, curForm = null, fSel = null, fEdit = null, fFilt = "attente";
 let sel = null, filt = "tous", drafts = {}, lastSig = "";
 const isF = () => !!prof;
 const isSA = () => !!prof?.admin;                                   // admin du site
@@ -52,6 +53,7 @@ const canGiveGerant = () => isSA() || prof?.poste === "gerant";
 /* ---------- Navigation ---------- */
 function route() {
   let r = location.hash.slice(1) || "accueil";
+  if (r.startsWith("form-")) { curForm = r.slice(5); show("form"); renderPublicForm(); return; }
   if (!["accueil","recrutement","academie","connexion","attente",...PRIV].includes(r)) r = "accueil";
   if (PRIV.includes(r) && !isF()) r = me ? "attente" : "connexion";
   if (r === "connexion" && me) r = isF() ? "candidats" : "attente";
@@ -94,12 +96,12 @@ async function setUser(u) {
   }
   $("myId").textContent = myId || "introuvable";
   renderWho(); renderRecru(); renderAnn();
-  if (isF()) await loadPrivate(); else { C = []; N = {}; J = []; M = []; K = []; sel = null; }
+  if (isF()) await loadPrivate(); else { C = []; N = {}; J = []; M = []; K = []; Rp = []; sel = null; fSel = null; fEdit = null; if (sb) loaders.formulaires(); }
   renderTeam(); renderCand(); route();
 }
 function renderWho() {
   document.body.classList.toggle("auth", isF());
-  $("rAdmin").hidden = !isA(); $("annForm").hidden = !isA(); $("teamAdmin").hidden = !isA();
+  $("rAdmin").hidden = !isA(); $("annForm").hidden = !isA(); $("teamAdmin").hidden = !isA(); $("fNew").hidden = !isA();
   if (!me) { $("who").innerHTML = `<a class="btn sm light" href="#connexion">Espace équipe</a>`; return; }
   const name = prof?.nom || me.user_metadata?.full_name || me.user_metadata?.name || "Connecté";
   const myAv = me.user_metadata?.avatar_url || "";
@@ -115,10 +117,12 @@ const loaders = {
   membres:   async () => { if (isF()) { const { data, error } = await sb.from("membres").select("*"); if (!error) M = data; } await loaders.equipe(); },
   equipe:    async () => { const { data, error } = await sb.from("equipe_publique").select("*"); if (!error) E = data; else $("team").innerHTML = `<div class="empty">Impossible de charger l'équipe.</div>`; renderTeam(); },
   site:      async () => { const { data } = await sb.from("site").select("*").eq("id", "recrutement").maybeSingle(); R = data?.data || {}; renderRecru(); },
+  formulaires: async () => { const { data, error } = await sb.from("formulaires").select("*").order("at", { ascending:false }); if (!error) { Fm = data; fmLoaded = true; } renderPubForms(); renderForms(); if (curForm && location.hash.startsWith("#form-")) renderPublicForm(); },
+  reponses:  async () => { if (!isF()) return; const { data, error } = await sb.from("reponses").select("*").order("at", { ascending:false }); if (!error) Rp = data; renderForms(); },
   commentaires: async () => { const { data, error } = await sb.from("commentaires").select("*").order("at", { ascending:true }); if (!error) K = data; renderComs(); },
   annonces:  async () => { const { data, error } = await sb.from("annonces").select("*").order("at", { ascending:false }).limit(20); if (!error) A = data; renderAnn(); }
 };
-async function loadPrivate() { await Promise.all([loaders.candidats(), loaders.notes(), loaders.journal(), loaders.membres(), loaders.commentaires()]); }
+async function loadPrivate() { await Promise.all([loaders.candidats(), loaders.notes(), loaders.journal(), loaders.membres(), loaders.commentaires(), loaders.formulaires(), loaders.reponses()]); }
 const pending = {};
 function refetch(t) { if (!loaders[t]) return; clearTimeout(pending[t]); pending[t] = setTimeout(() => loaders[t](), 150); }
 
@@ -141,7 +145,7 @@ function recCard(big) {
   let left = "";
   if (st.k === "open" && r.fin) { const h = Math.max(0, Math.round((Date.parse(r.fin) - Date.now()) / 36e5)); left = `<span class="count">${h >= 48 ? "Encore " + Math.round(h / 24) + " jours" : "Encore " + h + " h"}</span>`; }
   const msg = r.message ? `<p>${esc(r.message)}</p>` : `<p>${st.k === "open" ? "Les candidatures sont ouvertes. Remplis le formulaire pour tenter ta chance." : st.k === "soon" ? "Les candidatures ouvriront bientôt. Reste attentif aux annonces." : "Aucun recrutement en cours. Les prochaines dates seront annoncées ici et sur le Discord."}</p>`;
-  const btn = st.k === "open" && link ? `<div class="row"><a class="btn red" href="${esc(link)}" target="_blank" rel="noopener">Postuler maintenant</a></div>` : (!big ? `<div class="row"><a class="btn light" href="#recrutement">En savoir plus</a></div>` : "");
+  const btn = st.k === "open" && link ? `<div class="row"><a class="btn red" href="${esc(link)}"${link.startsWith(location.origin) ? "" : ' target="_blank" rel="noopener"'}>Postuler maintenant</a></div>` : (!big ? `<div class="row"><a class="btn light" href="#recrutement">En savoir plus</a></div>` : "");
   return `<span class="rstate"><i></i>${st.t}</span>${left}${msg}${dates}${btn}`;
 }
 function renderRecru() {
@@ -381,6 +385,199 @@ $("detail").addEventListener("submit", async e => {
 $("detail").addEventListener("input", e => { const k = e.target.dataset.k; if (!k) return; const c = C.find(x => x.id === sel); if (!c) return;
   const d = dr(c.id, status(c).cur); d[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; refreshActions(); });
 
+/* ---------- Formulaires ---------- */
+const QTYPES = [["court","Réponse courte"],["long","Paragraphe"],["nombre","Nombre"],["choix","Choix unique"],["cases","Cases à cocher"],["roblox","Pseudo Roblox"],["discord","Pseudo Discord"]];
+const qid = () => "q" + Math.random().toString(36).slice(2, 8);
+const formUrl = id => location.origin + location.pathname + "#form-" + id;
+const TPL_CANDIDATURE = () => [
+  { id: qid(), label: "Pseudo Roblox", type: "roblox", requis: true, options: [] },
+  { id: qid(), label: "Pseudo Discord", type: "discord", requis: true, options: [] },
+  { id: qid(), label: "Quelles sont tes disponibilités ?", type: "long", requis: true, options: [] },
+  { id: qid(), label: "As-tu déjà de l'expérience en RP Fondation SCP ? Laquelle ?", type: "long", requis: false, options: [] },
+  { id: qid(), label: "Pourquoi veux-tu rejoindre l'Académie Oméga-1 ?", type: "long", requis: true, options: [] },
+  { id: qid(), label: "Règlement", type: "cases", requis: true, options: ["J'ai lu et j'accepte le règlement de l'académie"] }
+];
+const answerOf = (f, r, type) => { const q = (f?.questions || []).find(q => q.type === type); return q ? String(r.data?.[q.id] ?? "").trim() : ""; };
+
+// --- Côté public ---
+function renderPubForms() {
+  const open = Fm.filter(f => f.ouvert);
+  $("homeForms").hidden = !open.length; $("pubFormsSec").hidden = !open.length;
+  $("homeForms").innerHTML = open.length ? `<div class="wrap"><span>Formulaire${open.length > 1 ? "s" : ""} ouvert${open.length > 1 ? "s" : ""} :</span>${open.map(f => `<a class="btn sm light" href="#form-${esc(f.id)}">${esc(f.titre)}</a>`).join("")}</div>` : "";
+  $("pubForms").innerHTML = open.map(f => `<a class="flink" href="#form-${esc(f.id)}"><div><b>${esc(f.titre)}</b>${f.description ? `<span>${esc(f.description.split("\n")[0].slice(0, 140))}</span>` : ""}</div><span class="btn sm light">Remplir</span></a>`).join("");
+}
+function renderPublicForm() {
+  const f = Fm.find(x => x.id === curForm);
+  if (!fmLoaded) { $("pfTitre").textContent = "Formulaire"; $("pfDesc").textContent = ""; $("pfBody").innerHTML = `<div class="empty">Chargement…</div>`; return; }
+  if (!f) { $("pfTitre").textContent = "Formulaire introuvable"; $("pfDesc").textContent = ""; $("pfBody").innerHTML = `<p class="lead">Ce formulaire est fermé ou n'existe plus.</p><div class="row mt"><a class="btn light" href="#accueil">Retour à l'accueil</a></div>`; return; }
+  $("pfTitre").textContent = f.titre; $("pfDesc").textContent = f.description || "";
+  if (!f.ouvert && !isF()) { $("pfBody").innerHTML = `<p class="lead">Ce formulaire est actuellement fermé.</p>`; return; }
+  let sent = false; try { sent = localStorage.getItem("sent_" + f.id) === "1"; } catch {}
+  if (sent) { $("pfBody").innerHTML = `<div class="panel thanks"><h2>Merci !</h2><p class="lead" style="margin:0 auto">Ta réponse a bien été envoyée à l'équipe de l'académie.</p><div class="row mt" style="justify-content:center"><button class="btn ghost" type="button" id="pfAgain">Envoyer une autre réponse</button></div></div>`; return; }
+  const field = q => {
+    const req = q.requis ? ` <span class="req">*</span>` : "", n = esc(q.id);
+    if (q.type === "long") return `<div class="q"><label for="${n}">${esc(q.label)}${req}</label><textarea id="${n}" name="${n}" maxlength="1500" ${q.requis ? "required" : ""}></textarea></div>`;
+    if (q.type === "choix" || q.type === "cases") return `<fieldset class="q" style="border:0;padding:0;margin:0 0 22px"><legend class="ql">${esc(q.label)}${req}</legend><div class="opts">${(q.options || []).map(o => `<label class="chk"><input type="${q.type === "choix" ? "radio" : "checkbox"}" name="${n}" value="${esc(o)}"> ${esc(o)}</label>`).join("")}</div></fieldset>`;
+    const hint = q.type === "roblox" ? `<span class="hint">Ton nom d'utilisateur Roblox exact (pas le nom affiché).</span>` : q.type === "discord" ? `<span class="hint">Ton pseudo Discord, pour que l'équipe puisse te contacter.</span>` : "";
+    return `<div class="q"><label for="${n}">${esc(q.label)}${req}${hint}</label><input type="${q.type === "nombre" ? "number" : "text"}" id="${n}" name="${n}" maxlength="${q.type === "roblox" ? 20 : 200}" ${q.requis ? "required" : ""} autocomplete="off"></div>`;
+  };
+  $("pfBody").innerHTML = `<form class="pform" id="pf" novalidate>${!f.ouvert ? `<p class="note">Aperçu réservé à l'équipe : ce formulaire est fermé au public.</p>` : ""}
+    ${(f.questions || []).map(field).join("")}
+    <div class="hp" aria-hidden="true"><label>Ne pas remplir<input type="text" name="site_web" tabindex="-1" autocomplete="off"></label></div>
+    <p class="msg" id="pfMsg"></p>
+    <div class="row mt"><button class="btn p" type="submit" id="pfBtn" ${f.ouvert ? "" : "disabled"}>Envoyer</button></div>
+    <p class="note">Les réponses ne sont visibles que par l'équipe de l'académie.</p></form>`;
+}
+$("pfBody").addEventListener("click", e => { if (e.target.id === "pfAgain") { try { localStorage.removeItem("sent_" + curForm); } catch {} renderPublicForm(); } });
+$("pfBody").addEventListener("submit", async e => {
+  if (e.target.id !== "pf") return; e.preventDefault();
+  const f = Fm.find(x => x.id === curForm); if (!f || !f.ouvert) return;
+  const fd = new FormData(e.target); if (fd.get("site_web")) return;   // robot
+  const data = {}; let err = "";
+  for (const q of f.questions || []) {
+    let v = q.type === "cases" ? fd.getAll(q.id) : String(fd.get(q.id) ?? "").trim();
+    if (q.requis && (!v || (Array.isArray(v) && !v.length))) { err = `Réponds à : « ${q.label} »`; break; }
+    if (q.type === "roblox" && v && !/^[A-Za-z0-9_]{3,20}$/.test(v)) { err = "Le pseudo Roblox doit faire 3 à 20 caractères (lettres, chiffres et _)."; break; }
+    if (q.type === "nombre" && v && isNaN(Number(v))) { err = `« ${q.label} » doit être un nombre.`; break; }
+    if (v && (!Array.isArray(v) || v.length)) data[q.id] = v;
+  }
+  if (err) { $("pfMsg").textContent = err; return; }
+  $("pfBtn").disabled = true; $("pfMsg").textContent = "";
+  const { error } = await sb.from("reponses").insert({ form: f.id, data });
+  if (error) { $("pfMsg").textContent = "Envoi impossible : le formulaire est peut-être fermé. Réessaie plus tard."; $("pfBtn").disabled = false; return; }
+  try { localStorage.setItem("sent_" + f.id, "1"); } catch {}
+  renderPublicForm(); window.scrollTo(0, 0);
+});
+
+// --- Côté équipe ---
+function renderForms() {
+  const pend = Rp.filter(r => r.statut === "attente").length;
+  $("repBadge").hidden = !pend; $("repBadge").textContent = pend;
+  if (!isF()) return;
+  $("fList").innerHTML = Fm.length ? Fm.map(f => { const n = Rp.filter(r => r.form === f.id && r.statut === "attente").length;
+    return `<button class="item" type="button" data-form="${esc(f.id)}" aria-current="${fSel === f.id && !fEdit}"><b>${esc(f.titre)}</b><span class="tag ${f.ouvert ? "ok" : "lock"}">${f.ouvert ? "Ouvert" : "Fermé"}</span>${n ? `<span class="meta" style="grid-column:1/-1;margin:0">${n} réponse${n > 1 ? "s" : ""} à traiter</span>` : ""}</button>`; }).join("")
+    : `<div class="empty">Aucun formulaire.${isA() ? " Crée le premier avec le bouton au-dessus." : ""}</div>`;
+  if (fEdit) return;   // ne pas écraser le formulaire en cours d'édition
+  renderFormMain();
+}
+function renderFormMain() {
+  const f = Fm.find(x => x.id === fSel);
+  if (!f) { $("fMain").innerHTML = `<div class="empty">Choisis un formulaire dans la liste pour voir ses réponses.</div>`; return; }
+  const all = Rp.filter(r => r.form === f.id), L = all.filter(r => fFilt === "tous" || r.statut === fFilt);
+  const hasRbx = (f.questions || []).some(q => q.type === "roblox");
+  const ST = { attente: ["À traiter", "run"], accepte: ["Acceptée", "ok"], refuse: ["Refusée", "bad"], traite: ["Traitée", "lock"] };
+  const card = r => {
+    const rbx = answerOf(f, r, "roblox"), dsc = answerOf(f, r, "discord"), bl = (rbx || dsc) ? findBlack(rbx, dsc) : null;
+    const known = new Set((f.questions || []).map(q => q.id));
+    const rows = (f.questions || []).filter(q => r.data?.[q.id] != null).map(q => `<dt>${esc(q.label)}</dt><dd>${esc(Array.isArray(r.data[q.id]) ? r.data[q.id].join(", ") : r.data[q.id])}</dd>`).join("")
+      + Object.keys(r.data || {}).filter(k => !known.has(k)).map(k => `<dt>(question supprimée)</dt><dd>${esc(r.data[k])}</dd>`).join("");
+    const st = ST[r.statut] || ST.attente;
+    const acts = r.statut === "attente"
+      ? `${hasRbx ? `<button class="btn ok sm" type="button" data-acc="${esc(r.id)}" ${bl ? "disabled" : ""}>Accepter → barème</button>` : `<button class="btn ok sm" type="button" data-trt="${esc(r.id)}">Marquer comme traitée</button>`}<button class="btn no sm" type="button" data-ref="${esc(r.id)}">Refuser</button>`
+      : `<span class="note" style="margin:0">${esc(st[0])} par ${esc(r.traite_nom || "")} le ${esc(fmt(r.traite_at))}${r.motif ? " · Motif : " + esc(r.motif) : ""}</span>`;
+    return `<div class="rep"><div class="rep-h"><div><b>${esc(rbx || dsc || "Réponse")}</b><div class="meta" style="margin-top:2px">Reçue le ${esc(fmt(r.at))}</div></div><span class="tag ${st[1]}">${st[0]}</span></div>
+      ${bl ? `<p class="warn">⚠ Sur la liste noire : ${esc(bl.nom)} (${esc(bl.exclu.motif)})</p>` : ""}
+      ${!bl && rbx && C.some(c => norm(c.nom) === norm(rbx)) ? `<p class="note">Ce pseudo est déjà dans les candidats.</p>` : ""}
+      <dl>${rows || "<dt>—</dt><dd>Réponse vide</dd>"}</dl>
+      <div class="row mt">${acts}${isA() ? `<button class="btn ghost sm" type="button" data-delrep="${esc(r.id)}">Supprimer</button>` : ""}</div></div>`;
+  };
+  const cnt = k => all.filter(r => k === "tous" || r.statut === k).length;
+  $("fMain").innerHTML = `<div class="dh"><div><h2>${esc(f.titre)}</h2>${f.description ? `<div class="meta">${esc(f.description)}</div>` : ""}
+      <div class="linkbox"><code>${esc(formUrl(f.id))}</code><button class="btn sm light" type="button" id="fCopy">Copier le lien</button><a class="btn sm ghost" href="#form-${esc(f.id)}">Voir</a></div></div>
+    <div class="row"><span class="tag ${f.ouvert ? "ok" : "lock"}">${f.ouvert ? "Ouvert" : "Fermé"}</span>${isA() ? `<button class="btn sm ${f.ouvert ? "light" : "ok"}" type="button" id="fToggle">${f.ouvert ? "Fermer" : "Ouvrir"}</button><button class="btn sm light" type="button" id="fEditBtn">Modifier</button><button class="btn sm ghost" type="button" id="fDel">Supprimer</button>` : ""}</div></div>
+    <div class="chips">${[["attente","À traiter"],["accepte","Acceptées"],["refuse","Refusées"],["traite","Traitées"],["tous","Toutes"]].map(([k, l]) => `<button class="chip" type="button" data-ff="${k}" aria-pressed="${fFilt === k}">${l} (${cnt(k)})</button>`).join("")}</div>
+    ${L.length ? L.map(card).join("") : `<div class="empty">Aucune réponse ici.</div>`}`;
+}
+function renderBuilder() {
+  const e = fEdit;
+  $("fMain").innerHTML = `<h2 class="h-md">${e.id ? "Modifier le formulaire" : "Nouveau formulaire"}</h2>
+    <label class="f" for="fbT">Titre</label><input type="text" id="fbT" maxlength="100" value="${esc(e.titre)}" placeholder="Ex : Candidature à l'Académie Oméga-1">
+    <label class="f" for="fbD">Description (facultatif)</label><textarea id="fbD" maxlength="1500" placeholder="Ce que le visiteur doit savoir avant de répondre">${esc(e.description)}</textarea>
+    <div class="row mt"><h3 class="h-sm" style="margin:0 auto 0 0">Questions</h3>${!e.questions.length ? `<button class="btn sm light" type="button" id="fbTpl">Utiliser le modèle « Candidature »</button>` : ""}</div>
+    <div id="fbQs">${e.questions.map((q, i) => `<div class="qed" data-i="${i}">
+      <div class="qrow"><input type="text" data-k="label" maxlength="200" value="${esc(q.label)}" placeholder="Question ${i + 1}" aria-label="Intitulé de la question ${i + 1}">
+      <select data-k="type" aria-label="Type de réponse">${QTYPES.map(([k, l]) => `<option value="${k}" ${q.type === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      ${q.type === "choix" || q.type === "cases" ? `<textarea data-k="options" style="margin-top:8px;min-height:70px" placeholder="Une option par ligne" aria-label="Options">${esc((q.options || []).join("\n"))}</textarea>` : ""}
+      <div class="qbar"><label class="chk"><input type="checkbox" data-k="requis" ${q.requis ? "checked" : ""}> Obligatoire</label>
+      <button class="btn ghost" type="button" data-act="up" ${i ? "" : "disabled"} aria-label="Monter">↑</button><button class="btn ghost" type="button" data-act="down" ${i < e.questions.length - 1 ? "" : "disabled"} aria-label="Descendre">↓</button><button class="btn ghost" type="button" data-act="del">Supprimer</button></div></div>`).join("")}</div>
+    <div class="row mt"><button class="btn light" type="button" id="fbAdd">+ Ajouter une question</button></div>
+    <p class="note">Astuce : avec une question de type « Pseudo Roblox », tu pourras accepter une réponse et l'envoyer directement dans le barème.</p>
+    <p class="msg" id="fbMsg"></p>
+    <div class="row mt"><button class="btn p" type="button" id="fbSave">Enregistrer</button><button class="btn ghost" type="button" id="fbCancel">Annuler</button></div>`;
+}
+$("fNew").onclick = () => { if (!isA()) return; fEdit = { id: null, titre: "", description: "", questions: [] }; fSel = null; renderForms(); renderBuilder(); };
+$("fList").onclick = e => { const b = e.target.closest("[data-form]"); if (!b) return; fSel = b.dataset.form; fEdit = null; fFilt = "attente"; renderForms(); };
+$("fMain").addEventListener("input", e => { if (!fEdit) return;
+  if (e.target.id === "fbT") fEdit.titre = e.target.value; else if (e.target.id === "fbD") fEdit.description = e.target.value;
+  const box = e.target.closest("[data-i]"), k = e.target.dataset.k; if (!box || !k) return;
+  const q = fEdit.questions[+box.dataset.i];
+  if (k === "requis") q.requis = e.target.checked;
+  else if (k === "options") q.options = e.target.value.split("\n").map(x => x.trim()).filter(Boolean);
+  else if (k === "type") { q.type = e.target.value; if (q.type === "roblox" || q.type === "discord") q.requis = true; renderBuilder(); }
+  else q[k] = e.target.value;
+});
+$("fMain").addEventListener("change", e => { if (fEdit && e.target.dataset.k === "type") { /* déjà géré par input */ } });
+$("fMain").addEventListener("click", async e => {
+  const t = e.target;
+  // --- éditeur ---
+  if (fEdit) {
+    const box = t.closest("[data-i]"), act = t.dataset.act;
+    if (box && act) { const i = +box.dataset.i, Q = fEdit.questions;
+      if (act === "del") Q.splice(i, 1); if (act === "up" && i) [Q[i - 1], Q[i]] = [Q[i], Q[i - 1]]; if (act === "down" && i < Q.length - 1) [Q[i + 1], Q[i]] = [Q[i], Q[i + 1]];
+      renderBuilder(); return; }
+    if (t.id === "fbAdd") { fEdit.questions.push({ id: qid(), label: "", type: "court", requis: false, options: [] }); renderBuilder(); $("fbQs").lastElementChild?.querySelector("input")?.focus(); return; }
+    if (t.id === "fbTpl") { fEdit.questions = TPL_CANDIDATURE(); if (!fEdit.titre) fEdit.titre = "Candidature à l'Académie Oméga-1"; renderBuilder(); return; }
+    if (t.id === "fbCancel") { fEdit = null; renderForms(); return; }
+    if (t.id === "fbSave") {
+      const e2 = fEdit, msg = m => $("fbMsg").textContent = m;
+      if (!e2.titre.trim()) return msg("Donne un titre au formulaire.");
+      if (!e2.questions.length) return msg("Ajoute au moins une question.");
+      if (e2.questions.some(q => !q.label.trim())) return msg("Chaque question doit avoir un intitulé.");
+      if (e2.questions.some(q => (q.type === "choix" || q.type === "cases") && !(q.options || []).length)) return msg("Les questions à choix ont besoin d'au moins une option.");
+      if (e2.questions.filter(q => q.type === "roblox").length > 1) return msg("Un seul champ « Pseudo Roblox » par formulaire.");
+      const row = { titre: e2.titre.trim(), description: e2.description.trim(), questions: e2.questions.map(q => ({ id: q.id, label: q.label.trim(), type: q.type, requis: !!q.requis, options: q.type === "choix" || q.type === "cases" ? q.options : [] })) };
+      const res = e2.id ? await sb.from("formulaires").update(row).eq("id", e2.id).select().single()
+                        : await sb.from("formulaires").insert({ ...row, ouvert: false, cree_par: myId, cree_nom: prof.nom }).select().single();
+      if (res.error) return msg("Enregistrement impossible (droits admin requis).");
+      log(e2.id ? `a modifié le formulaire « ${row.titre} »` : `a créé le formulaire « ${row.titre} »`);
+      fSel = res.data.id; fEdit = null; await loaders.formulaires(); return;
+    }
+    return;
+  }
+  // --- réponses ---
+  const f = Fm.find(x => x.id === fSel); if (!f) return;
+  const ff = t.closest("[data-ff]"); if (ff) { fFilt = ff.dataset.ff; renderFormMain(); return; }
+  if (t.id === "fCopy") { try { await navigator.clipboard.writeText(formUrl(f.id)); t.textContent = "Copié !"; } catch { t.textContent = "Sélectionne le lien"; } return; }
+  if (t.id === "fToggle" && isA()) { const { error } = await sb.from("formulaires").update({ ouvert: !f.ouvert }).eq("id", f.id); if (error) return banner("Changement impossible.");
+    log(`${f.ouvert ? "a fermé" : "a ouvert"} le formulaire « ${f.titre} »`); loaders.formulaires(); return; }
+  if (t.id === "fEditBtn" && isA()) { fEdit = { id: f.id, titre: f.titre, description: f.description || "", questions: JSON.parse(JSON.stringify(f.questions || [])) }; renderForms(); renderBuilder(); return; }
+  if (t.id === "fDel" && isA()) { ask(`Supprimer « ${f.titre} » ?`, "Le formulaire et toutes ses réponses seront supprimés définitivement.", async () => {
+      const { error } = await sb.from("formulaires").delete().eq("id", f.id); if (error) throw error;
+      log(`a supprimé le formulaire « ${f.titre} »`); fSel = null; await Promise.all([loaders.formulaires(), loaders.reponses()]); }, "", "Supprimer"); return; }
+  const id = t.dataset.acc || t.dataset.ref || t.dataset.trt || t.dataset.delrep; if (!id) return;
+  const r = Rp.find(x => x.id === id); if (!r) return;
+  const who = answerOf(f, r, "roblox") || answerOf(f, r, "discord") || "cette réponse";
+  const done = (statut, extra = {}) => sb.from("reponses").update({ statut, traite_par: myId, traite_nom: prof.nom, traite_at: new Date().toISOString(), ...extra }).eq("id", r.id);
+  if (t.dataset.acc) {
+    const rbx = answerOf(f, r, "roblox"), dsc = answerOf(f, r, "discord");
+    if (findBlack(rbx, dsc)) return banner("Cette personne est sur la liste noire : acceptation refusée.");
+    ask(`Accepter ${rbx} ?`, `${rbx} sera ajouté dans le barème, à la phase 1.`, async () => {
+      let cand = C.find(c => norm(c.nom) === norm(rbx));
+      if (!cand) { const { data, error } = await sb.from("candidats").insert({ nom: rbx, discord: dsc, par: myId, par_nom: prof.nom }).select().single(); if (error) throw error; cand = data; }
+      const { error } = await done("accepte", { cand: cand.id }); if (error) throw error;
+      log(`a accepté la candidature (formulaire « ${f.titre} »)`, cand); await Promise.all([loaders.reponses(), loaders.candidats()]); }, "", "Accepter");
+  } else if (t.dataset.ref) {
+    ask(`Refuser ${who} ?`, "Tu peux préciser un motif (visible uniquement par l'équipe).", async () => {
+      const { error } = await done("refuse", { motif: ($("refM")?.value || "").trim().slice(0, 300) }); if (error) throw error;
+      log(`a refusé ${who} (formulaire « ${f.titre} »)`); loaders.reponses(); },
+      `<label class="f" for="refM">Motif (facultatif)</label><input type="text" id="refM" maxlength="300">`, "Refuser");
+  } else if (t.dataset.trt) {
+    const { error } = await done("traite"); if (error) return banner("Action impossible."); loaders.reponses();
+  } else if (t.dataset.delrep && isA()) {
+    ask("Supprimer cette réponse ?", "Elle sera supprimée définitivement.", async () => { const { error } = await sb.from("reponses").delete().eq("id", r.id); if (error) throw error; loaders.reponses(); }, "", "Supprimer");
+  }
+});
+
 /* ---------- Liste noire ---------- */
 const norm = s => String(s || "").trim().toLowerCase().replace(/^@/, "");
 const blackList = () => C.filter(c => c.exclu?.type === "blacklist");
@@ -495,7 +692,7 @@ $("mYes").onclick = async () => { const cb = mCb; $("mYes").disabled = true;
 /* ---------- Démarrage ---------- */
 renderChips(); renderWho(); renderTeam(); renderRecru(); renderAnn(); route();
 if (sb) {
-  loaders.site(); loaders.annonces(); loaders.equipe();
+  loaders.site(); loaders.annonces(); loaders.equipe(); loaders.formulaires();
   sb.channel("academie").on("postgres_changes", { event: "*", schema: "public" }, p => {
     refetch(p.table); if (p.table === "site") refetch("site");
   }).subscribe();
